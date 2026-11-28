@@ -8,13 +8,13 @@ services:
 
   app:
     build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    container_name: spring_app
+      context: ./backend 
+      dockerfile: Dockerfile
+    container_name: backend_habitFlow
     ports:
       - "8080:8080"
     env_file:
-      - ../.env
+      - .env
     environment:
       - SPRING_PROFILES_ACTIVE=prod
     depends_on:
@@ -25,7 +25,7 @@ services:
     image: postgres:15
     container_name: postgres_db
     env_file:
-      - ../.env
+      - .env
     ports:
       - "5432:5432"
     healthcheck:
@@ -34,4 +34,4 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../backup/data:/var/lib/postgresql/data
+      - ./backup/data:/var/lib/postgresql/data

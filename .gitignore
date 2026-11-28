@@ -1,0 +1,29 @@
+# Secrets
+.env
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Build / artefacts
+target/
+build/
+dist/
+
+# Backups (dumps SQL = données réelles possibles)
+backup/
+
+# Logs
+*.log
+
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+
+# OS
+.DS_Store
+Thumbs.db
