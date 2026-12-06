@@ -23,89 +23,102 @@ pool:
 
 jobs:
 
-# ==========================================
-# JOB 1 : BACKEND SPRING BOOT
-# ==========================================
+  # ==========================================
+  # JOB 1 : BACKEND SPRING BOOT + SONARQUBE
+  # ==========================================
 
-- job: Backend
-  displayName: 'Backend - Spring Boot'
+  - job: Backend
+    displayName: 'Backend - Spring Boot'
 
-  steps:
+    steps:
 
-  - checkout: self
+      - checkout: self
 
-  - task: JavaToolInstaller@0
-    displayName: 'Install Java 21'
-    inputs:
-      versionSpec: '21'
-      jdkArchitectureOption: 'x64'
-      jdkSourceOption: 'PreInstalled'
+      - task: JavaToolInstaller@0
+        displayName: 'Install Java 21'
+        inputs:
+          versionSpec: '21'
+          jdkArchitectureOption: 'x64'
+          jdkSourceOption: 'PreInstalled'
 
-  - script: |
-      chmod +x mvnw
-      ./mvnw clean verify
-    workingDirectory: backend
-    displayName: 'Build and test Backend'
+      # Build + tests unitaires + analyse SonarQube
+      - script: |
+          chmod +x mvnw
+          ./mvnw clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.projectKey=dihifatima_HabitFlowProject
+        workingDirectory: backend
+        displayName: 'Build, Test and SonarQube Analysis'
+        env:
+          SONAR_TOKEN: $(SONAR_TOKEN)
 
-  - task: PublishTestResults@2
-    displayName: 'Publish Backend Test Results'
-    condition: succeededOrFailed()
-    inputs:
-      testResultsFormat: 'JUnit'
-      testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml'
-      failTaskOnFailedTests: true
+      # Publication des résultats des tests
+      - task: PublishTestResults@2
+        displayName: 'Publish Backend Test Results'
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: 'JUnit'
+          testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml'
+          failTaskOnFailedTests: true
 
-  - task: PublishPipelineArtifact@1
-    displayName: 'Publish Backend JAR'
-    condition: succeeded()
-    inputs:
-      targetPath: 'backend/target'
-      artifact: 'backend-build'
+      # Publication du JAR
+      - task: PublishPipelineArtifact@1
+        displayName: 'Publish Backend JAR'
+        condition: succeeded()
+        inputs:
+          targetPath: 'backend/target'
+          artifact: 'backend-build'
 
 
-# ==========================================
-# JOB 2 : MOBILE FLUTTER
-# ==========================================
+  # ==========================================
+  # JOB 2 : MOBILE FLUTTER
+  # ==========================================
 
-- job: Mobile
-  displayName: 'Mobile - Flutter'
+  - job: Mobile
+    displayName: 'Mobile - Flutter'
 
-  steps:
+    steps:
 
-  - checkout: self
+      - checkout: self
 
-  - script: |
-      git clone https://github.com/flutter/flutter.git \
-        --depth 1 -b stable $(Agent.TempDirectory)/flutter
-      echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
-    displayName: 'Install Flutter SDK'
+      # Installation Flutter
+      - script: |
+          git clone https://github.com/flutter/flutter.git \
+            --depth 1 -b stable $(Agent.TempDirectory)/flutter
+          echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
+        displayName: 'Install Flutter SDK'
 
-  - script: flutter --version
-    displayName: 'Check Flutter Version'
+      - script: flutter --version
+        displayName: 'Check Flutter Version'
 
-  - script: flutter pub get
-    workingDirectory: mobile
-    displayName: 'Fetch Dependencies'
+      # Installation des dépendances
+      - script: flutter pub get
+        workingDirectory: mobile
+        displayName: 'Fetch Dependencies'
 
-  - script: dart format --output=none --set-exit-if-changed .
-    workingDirectory: mobile
-    displayName: 'Check Dart Formatting'
+      # Vérification du formatage
+      - script: dart format --output=none --set-exit-if-changed .
+        workingDirectory: mobile
+        displayName: 'Check Dart Formatting'
 
-  - script: flutter analyze --fatal-infos
-    workingDirectory: mobile
-    displayName: 'Analyze Flutter Code'
+      # Analyse statique
+      - script: flutter analyze --fatal-infos
+        workingDirectory: mobile
+        displayName: 'Analyze Flutter Code'
 
-  - script: flutter test --coverage
-    workingDirectory: mobile
-    displayName: 'Run Flutter Tests'
+      # Tests Flutter
+      - script: flutter test --coverage
+        workingDirectory: mobile
+        displayName: 'Run Flutter Tests'
 
-  - script: flutter build apk --debug
-    workingDirectory: mobile
-    displayName: 'Build Debug APK'
+      # Génération APK
+      - script: flutter build apk --debug
+        workingDirectory: mobile
+        displayName: 'Build Debug APK'
 
-  - task: PublishPipelineArtifact@1
-    displayName: 'Publish Flutter APK'
-    condition: succeeded()
-    inputs:
-      targetPath: 'mobile/build/app/outputs/flutter-apk/app-debug.apk'
-      artifact: 'flutter-debug-apk'
+      # Publication APK
+      - task: PublishPipelineArtifact@1
+        displayName: 'Publish Flutter APK'
+        condition: succeeded()
+        inputs:
+          targetPath: 'mobile/build/app/outputs/flutter-apk/app-debug.apk'
+          artifact: 'flutter-debug-apk'

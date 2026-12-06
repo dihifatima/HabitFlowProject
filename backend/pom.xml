@@ -16,6 +16,10 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<sonar.organization>dihifatima</sonar.organization>
+		<sonar.coverage.jacoco.xmlReportPaths>
+			${project.basedir}/target/site/jacoco/jacoco.xml
+		</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 
 	<dependencies>
