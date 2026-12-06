@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'core/ui/account_ui.dart';
+import 'features/authentication/application/session_controller.dart';
+import 'features/authentication/presentation/auth_pages.dart';
+import 'features/notifications/presentation/notifications_pages.dart';
+import 'features/profile/presentation/profile_pages.dart';
+
+final _routerProvider = Provider<GoRouter>((ref) {
+  final session = ref.watch(sessionProvider.notifier);
+  final router = GoRouter(
+    initialLocation: '/profil',
+    refreshListenable: session,
+    redirect: (context, state) {
+      final path = state.uri.path;
+      if (session.phase == SessionPhase.checking ||
+          session.phase == SessionPhase.unavailable) {
+        return path == '/session' ? null : '/session';
+      }
+      final enteringAccount =
+          path == '/connexion' || path.startsWith('/connexion/');
+      if (session.phase == SessionPhase.signedOut) {
+        return enteringAccount ? null : '/connexion';
+      }
+      if (enteringAccount || path == '/session') return '/profil';
+      if (!session.isClient &&
+          (path.startsWith('/notifications') ||
+              path == '/profil/photo' ||
+              path == '/profil/preferences')) {
+        return '/profil';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/session', builder: (_, _) => const SessionPage()),
+      GoRoute(
+        path: '/connexion',
+        builder: (_, _) => const SignInPage(),
+        routes: [
+          GoRoute(path: 'inscription', builder: (_, _) => const SignUpPage()),
+          GoRoute(
+            path: 'activation',
+            builder: (_, state) =>
+                ActivationPage(afterRegistration: state.extra == true),
+          ),
+          GoRoute(
+            path: 'mot-de-passe-oublie',
+            builder: (_, _) => const ForgotPasswordPage(),
+            routes: [
+              GoRoute(
+                path: 'reinitialisation',
+                builder: (_, state) =>
+                    ResetPasswordPage(afterRequest: state.extra == true),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/profil',
+        builder: (_, _) => const ProfilePage(),
+        routes: [
+          GoRoute(path: 'modifier', builder: (_, _) => const EditProfilePage()),
+          GoRoute(path: 'photo', builder: (_, _) => const EditPicturePage()),
+          GoRoute(
+            path: 'mot-de-passe',
+            builder: (_, _) => const ChangePasswordPage(),
+          ),
+          GoRoute(
+            path: 'supprimer',
+            builder: (_, _) => const DeleteAccountPage(),
+          ),
+          GoRoute(
+            path: 'preferences',
+            builder: (_, _) =>
+                const NotificationPreferencesPage(backTo: '/profil'),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsPage(),
+        routes: [
+          GoRoute(
+            path: 'preferences',
+            builder: (_, _) =>
+                const NotificationPreferencesPage(backTo: '/notifications'),
+          ),
+        ],
+      ),
+    ],
+    errorBuilder: (context, _) => Scaffold(
+      appBar: AppBar(title: const Text('HabitFlow')),
+      body: ErrorView(
+        const FormatException(),
+        onRetry: () => context.go('/profil'),
+      ),
+    ),
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+class HabitFlowApp extends ConsumerWidget {
+  const HabitFlowApp({super.key, this.configurationError});
+
+  final String? configurationError;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = _habitFlowTheme();
+    final error = configurationError;
+    if (error != null) {
+      return MaterialApp(
+        title: 'HabitFlow',
+        theme: theme,
+        debugShowCheckedModeBanner: false,
+        home: AccountFormPage(
+          title: 'Configuration HabitFlow',
+          child: FeedbackBanner(error, isError: true),
+        ),
+      );
+    }
+    return MaterialApp.router(
+      title: 'HabitFlow',
+      theme: theme,
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(_routerProvider),
+    );
+  }
+}
+
+ThemeData _habitFlowTheme() {
+  final colors = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF254E91),
+    primary: const Color(0xFF254E91),
+    surface: const Color(0xFFF8FAFC),
+    onSurface: const Color(0xFF1E293B),
+  );
+  final theme = ThemeData(colorScheme: colors, useMaterial3: true);
+  final border = OutlineInputBorder(borderRadius: BorderRadius.circular(14));
+  return theme.copyWith(
+    textTheme: theme.textTheme.copyWith(
+      headlineMedium: theme.textTheme.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+      headlineSmall: theme.textTheme.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+      titleLarge: theme.textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      border: border,
+      enabledBorder: border.copyWith(
+        borderSide: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+    ),
+  );
+}
