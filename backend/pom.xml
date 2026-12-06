@@ -11,7 +11,7 @@
 	<groupId>org.emsi</groupId>
 	<artifactId>backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>security</name>
+	<name>HabitFlowProject</name>
 	<description>HabitFlowProject</description>
 
 	<properties>
