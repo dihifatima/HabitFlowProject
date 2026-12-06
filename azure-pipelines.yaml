@@ -1,19 +1,111 @@
-# Starter pipeline
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
+
+# ==========================================
+# HABITFLOW - AZURE DEVOPS CI PIPELINE
+# Backend: Spring Boot / Java 21 / Maven
+# Mobile: Flutter / Dart
+# ==========================================
 
 trigger:
-- develop
+  branches:
+    include:
+      - develop
+      - main
+      - feature/*
+
+pr:
+  branches:
+    include:
+      - develop
+      - main
 
 pool:
-  vmImage: ubuntu-latest
+  vmImage: 'ubuntu-latest'
 
-steps:
-- script: echo Hello, world!
-  displayName: 'Run a one-line script'
+jobs:
 
-- script: |
-    echo Add other tasks to build, test, and deploy your project.
-    echo See https://aka.ms/yaml
-  displayName: 'Run a multi-line script'
+# ==========================================
+# JOB 1 : BACKEND SPRING BOOT
+# ==========================================
+
+- job: Backend
+  displayName: 'Backend - Spring Boot'
+
+  steps:
+
+  - checkout: self
+
+  - task: JavaToolInstaller@0
+    displayName: 'Install Java 21'
+    inputs:
+      versionSpec: '21'
+      jdkArchitectureOption: 'x64'
+      jdkSourceOption: 'PreInstalled'
+
+  - script: |
+      chmod +x mvnw
+      ./mvnw clean verify
+    workingDirectory: backend
+    displayName: 'Build and test Backend'
+
+  - task: PublishTestResults@2
+    displayName: 'Publish Backend Test Results'
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml'
+      failTaskOnFailedTests: true
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Backend JAR'
+    condition: succeeded()
+    inputs:
+      targetPath: 'backend/target'
+      artifact: 'backend-build'
+
+
+# ==========================================
+# JOB 2 : MOBILE FLUTTER
+# ==========================================
+
+- job: Mobile
+  displayName: 'Mobile - Flutter'
+
+  steps:
+
+  - checkout: self
+
+  - script: |
+      git clone https://github.com/flutter/flutter.git \
+        --depth 1 -b stable $(Agent.TempDirectory)/flutter
+      echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
+    displayName: 'Install Flutter SDK'
+
+  - script: flutter --version
+    displayName: 'Check Flutter Version'
+
+  - script: flutter pub get
+    workingDirectory: mobile
+    displayName: 'Fetch Dependencies'
+
+  - script: dart format --output=none --set-exit-if-changed .
+    workingDirectory: mobile
+    displayName: 'Check Dart Formatting'
+
+  - script: flutter analyze --fatal-infos
+    workingDirectory: mobile
+    displayName: 'Analyze Flutter Code'
+
+  - script: flutter test --coverage
+    workingDirectory: mobile
+    displayName: 'Run Flutter Tests'
+
+  - script: flutter build apk --debug
+    workingDirectory: mobile
+    displayName: 'Build Debug APK'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Flutter APK'
+    condition: succeeded()
+    inputs:
+      targetPath: 'mobile/build/app/outputs/flutter-apk/app-debug.apk'
+      artifact: 'flutter-debug-apk'
