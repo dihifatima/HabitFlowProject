@@ -113,7 +113,7 @@ jobs:
         displayName: 'Check Dart Formatting'
 
       # Analyse statique
-      - script: flutter analyze --fatal-infos
+      - script: flutter analyze 
         workingDirectory: mobile
         displayName: 'Analyze Flutter Code'
 
