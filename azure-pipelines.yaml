@@ -69,7 +69,7 @@ jobs:
         condition: succeeded()
         inputs:
           targetPath: 'backend/target/site/jacoco'
-          artifact: 'backend-jacoco-report'
+          artifact: 'backend-jacoco-report-$(System.JobAttempt)'
 
       # Publication du fichier JAR
       - task: PublishPipelineArtifact@1
@@ -113,7 +113,7 @@ jobs:
         displayName: 'Check Dart Formatting'
 
       # Analyse statique
-      - script: flutter analyze 
+      - script: flutter analyze
         workingDirectory: mobile
         displayName: 'Analyze Flutter Code'
 
