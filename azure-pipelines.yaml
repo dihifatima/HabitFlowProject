@@ -34,6 +34,7 @@ jobs:
 
       - checkout: self
 
+      # Installation de Java 21
       - task: JavaToolInstaller@0
         displayName: 'Install Java 21'
         inputs:
@@ -41,11 +42,13 @@ jobs:
           jdkArchitectureOption: 'x64'
           jdkSourceOption: 'PreInstalled'
 
-      # Build + tests unitaires + analyse SonarQube
+      # Compilation + tests unitaires + analyse SonarQube
       - script: |
           chmod +x mvnw
           ./mvnw clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-            -Dsonar.projectKey=dihifatima_HabitFlowProject
+            -Dsonar.projectKey=dihifatima_HabitFlowProject \
+            -Dsonar.organization=dihifatima \
+            -Dsonar.host.url=https://sonarcloud.io
         workingDirectory: backend
         displayName: 'Build, Test and SonarQube Analysis'
         env:
@@ -60,12 +63,20 @@ jobs:
           testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml'
           failTaskOnFailedTests: true
 
-      # Publication du JAR
+      # Publication du rapport de couverture JaCoCo
+      - task: PublishPipelineArtifact@1
+        displayName: 'Publish JaCoCo Report'
+        condition: succeeded()
+        inputs:
+          targetPath: 'backend/target/site/jacoco'
+          artifact: 'backend-jacoco-report'
+
+      # Publication du fichier JAR
       - task: PublishPipelineArtifact@1
         displayName: 'Publish Backend JAR'
         condition: succeeded()
         inputs:
-          targetPath: 'backend/target'
+          targetPath: 'backend/target/backend-0.0.1-SNAPSHOT.jar'
           artifact: 'backend-build'
 
 
@@ -87,6 +98,7 @@ jobs:
           echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
         displayName: 'Install Flutter SDK'
 
+      # Vérification de la version Flutter
       - script: flutter --version
         displayName: 'Check Flutter Version'
 
@@ -105,17 +117,17 @@ jobs:
         workingDirectory: mobile
         displayName: 'Analyze Flutter Code'
 
-      # Tests Flutter
+      # Exécution des tests Flutter
       - script: flutter test --coverage
         workingDirectory: mobile
         displayName: 'Run Flutter Tests'
 
-      # Génération APK
+      # Génération de l'APK
       - script: flutter build apk --debug
         workingDirectory: mobile
         displayName: 'Build Debug APK'
 
-      # Publication APK
+      # Publication de l'APK
       - task: PublishPipelineArtifact@1
         displayName: 'Publish Flutter APK'
         condition: succeeded()

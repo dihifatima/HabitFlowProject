@@ -1,3 +1,4 @@
+
 package org.emsi.HabitFlowProject.security;
 
 import io.jsonwebtoken.Claims;
@@ -33,16 +34,26 @@ class JwtServiceTest {
 
     @Test
     void accessToken_containsSubjectTypeExtraClaimsAndAuthorities() {
-        String token = jwtService.generateAccessToken(Map.of("fullName", "Fatima Dihi"), user);
+        String token = jwtService.generateAccessToken(
+                Map.of("fullName", "Fatima Dihi"), user);
 
-        assertThat(jwtService.extractUsername(token)).isEqualTo("fatima@emsi.ma");
-        assertThat(jwtService.extractTokenType(token)).isEqualTo("access");
+        assertThat(jwtService.extractUsername(token))
+                .isEqualTo("fatima@emsi.ma");
+        assertThat(jwtService.extractTokenType(token))
+                .isEqualTo("access");
         assertThat(jwtService.isAccessToken(token)).isTrue();
         assertThat(jwtService.isRefreshToken(token)).isFalse();
-        assertThat(jwtService.extractClaim(token, c -> c.get("fullName", String.class))).isEqualTo("Fatima Dihi");
+        String extractedFullName = jwtService.<String>extractClaim(
+                token, claims -> claims.get("fullName", String.class)
+        );
 
-        List<?> authorities = jwtService.extractClaim(token, c -> c.get("authorities", List.class));
-        assertThat(authorities).containsExactly("CLIENT");
+        assertThat(extractedFullName).isEqualTo("Fatima Dihi");
+
+        List<?> authorities = jwtService.extractClaim(
+                token, c -> c.get("authorities", List.class));
+
+        assertThat(authorities.toArray())
+                .containsExactly("CLIENT");
     }
 
     @Test
@@ -57,10 +68,13 @@ class JwtServiceTest {
     void accessToken_expiresInAboutFiveMinutes() {
         String token = jwtService.generateAccessToken(user);
 
-        long remainingMs = jwtService.extractClaim(token, Claims::getExpiration).getTime() - System.currentTimeMillis();
+        long remainingMs = jwtService.extractClaim(
+                token, Claims::getExpiration).getTime()
+                - System.currentTimeMillis();
 
-        // 300 000 ms attendues, tolérance de ~2 s (les dates JWT sont tronquées à la seconde)
-        assertThat(remainingMs).isBetween(ACCESS_MS - 2_000L, ACCESS_MS + 1_000L);
+        // 300 000 ms attendues, tolérance de ~2 s
+        assertThat(remainingMs)
+                .isBetween(ACCESS_MS - 2_000L, ACCESS_MS + 1_000L);
     }
 
     // ---------- Refresh token ----------
@@ -71,24 +85,35 @@ class JwtServiceTest {
 
         assertThat(jwtService.isRefreshToken(token)).isTrue();
         assertThat(jwtService.isAccessToken(token)).isFalse();
-        assertThat(jwtService.extractUsername(token)).isEqualTo("fatima@emsi.ma");
-        assertThat(jwtService.extractClaim(token, c -> c.get("fullName"))).isNull();
-        assertThat(jwtService.extractClaim(token, c -> c.get("jti", String.class))).isNotBlank();
+        assertThat(jwtService.extractUsername(token))
+                .isEqualTo("fatima@emsi.ma");
+
+        // Types explicites pour éviter l'ambiguïté de assertThat()
+        String fullName = jwtService.extractClaim(
+                token, c -> c.get("fullName", String.class));
+
+        String jti = jwtService.extractClaim(
+                token, c -> c.get("jti", String.class));
+
+        assertThat(fullName).isNull();
+        assertThat(jti).isNotBlank();
     }
 
     @Test
     void refreshTokens_issuedBackToBack_areAlwaysDifferent() {
-        // Le "jti" aléatoire garantit des hash distincts même dans la même milliseconde
+        // Le jti aléatoire garantit des tokens distincts
         String first = jwtService.generateRefreshToken(user);
         String second = jwtService.generateRefreshToken(user);
 
         assertThat(first).isNotEqualTo(second);
-        assertThat(TokenHasher.hash(first)).isNotEqualTo(TokenHasher.hash(second));
+        assertThat(TokenHasher.hash(first))
+                .isNotEqualTo(TokenHasher.hash(second));
     }
 
     @Test
     void getRefreshTokenExpirationMillis_returnsConfiguredValue() {
-        assertThat(jwtService.getRefreshTokenExpirationMillis()).isEqualTo(REFRESH_MS);
+        assertThat(jwtService.getRefreshTokenExpirationMillis())
+                .isEqualTo(REFRESH_MS);
     }
 
     // ---------- Validation ----------
@@ -104,43 +129,60 @@ class JwtServiceTest {
 
     @Test
     void expiredToken_isRejected() {
-        JwtService shortLived = TestData.jwtService(-1_000L, REFRESH_MS); // déjà expiré à l'émission
+        JwtService shortLived = TestData.jwtService(-1_000L, REFRESH_MS);
         String token = shortLived.generateAccessToken(user);
 
-        assertThatThrownBy(() -> shortLived.extractUsername(token)).isInstanceOf(ExpiredJwtException.class);
-        assertThatThrownBy(() -> shortLived.isTokenValid(token, user)).isInstanceOf(ExpiredJwtException.class);
+        assertThatThrownBy(() -> shortLived.extractUsername(token))
+                .isInstanceOf(ExpiredJwtException.class);
+
+        assertThatThrownBy(() -> shortLived.isTokenValid(token, user))
+                .isInstanceOf(ExpiredJwtException.class);
     }
 
     @Test
     void tokenSignedWithAnotherKey_isRejected() {
-        JwtService attacker = TestData.jwtService(TestData.OTHER_SECRET_B64, ACCESS_MS, REFRESH_MS);
+        JwtService attacker = TestData.jwtService(
+                TestData.OTHER_SECRET_B64, ACCESS_MS, REFRESH_MS);
+
         String forged = attacker.generateAccessToken(user);
 
-        assertThatThrownBy(() -> jwtService.extractUsername(forged)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> jwtService.extractUsername(forged))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
     void unsignedToken_isRejected() {
         // Attaque classique "alg=none"
-        String unsigned = Jwts.builder().setSubject("fatima@emsi.ma").claim("type", "access").compact();
+        String unsigned = Jwts.builder()
+                .setSubject("fatima@emsi.ma")
+                .claim("type", "access")
+                .compact();
 
-        assertThatThrownBy(() -> jwtService.extractUsername(unsigned)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> jwtService.extractUsername(unsigned))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
     void malformedToken_isRejected() {
-        assertThatThrownBy(() -> jwtService.extractUsername("not-a-jwt")).isInstanceOf(JwtException.class);
-        assertThatThrownBy(() -> jwtService.isRefreshToken("a.b.c")).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> jwtService.extractUsername("not-a-jwt"))
+                .isInstanceOf(JwtException.class);
+
+        assertThatThrownBy(() -> jwtService.isRefreshToken("a.b.c"))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
     void tamperedPayload_isRejected() {
         String token = jwtService.generateAccessToken(user);
         String[] parts = token.split("\\.");
-        // On remplace la charge utile par celle d'un autre token : la signature ne correspond plus
-        String otherPayload = jwtService.generateAccessToken(TestData.client(9L, "admin@emsi.ma")).split("\\.")[1];
+
+        // Remplacement de la charge utile par celle d'un autre token
+        String otherPayload = jwtService.generateAccessToken(
+                TestData.client(9L, "admin@emsi.ma")).split("\\.")[1];
+
         String tampered = parts[0] + "." + otherPayload + "." + parts[2];
 
-        assertThatThrownBy(() -> jwtService.extractUsername(tampered)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> jwtService.extractUsername(tampered))
+                .isInstanceOf(JwtException.class);
     }
 }
