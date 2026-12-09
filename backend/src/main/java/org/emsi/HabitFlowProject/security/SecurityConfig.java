@@ -23,7 +23,7 @@ public class SecurityConfig {
     private final AuthenticationProvider authenticationProvider;
     private final WebhookRateLimitingFilter webhookRateLimitingFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
-
+    private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -49,14 +49,20 @@ public class SecurityConfig {
                                                 "/webjars/**",
                                                 "/api/connectors/github/callback",
                                                 "/api/webhooks/github/**",
-                                                "/actuator/health"
+                                                "/actuator/health",
+                                                "/error"
+
 
                                         ).permitAll()
+                                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                                        .requestMatchers("/api/client/**").hasAuthority("CLIENT")
                                         .anyRequest().authenticated()
 
                 ).sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exception -> exception
-                        .authenticationEntryPoint(jwtAuthenticationEntryPoint))
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        .accessDeniedHandler(jwtAccessDeniedHandler))
+
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(webhookRateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

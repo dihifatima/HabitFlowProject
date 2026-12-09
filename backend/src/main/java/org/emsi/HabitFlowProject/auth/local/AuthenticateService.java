@@ -2,6 +2,7 @@ package org.emsi.HabitFlowProject.auth.local;
 
 import org.emsi.HabitFlowProject.email.EmailService;
 import org.emsi.HabitFlowProject.entity.Client;
+import org.emsi.HabitFlowProject.enumeration.ClientStatus;
 import org.emsi.HabitFlowProject.exception.*;
 import org.emsi.HabitFlowProject.exception.*;
 import org.emsi.HabitFlowProject.role.Role;
@@ -82,6 +83,16 @@ public class AuthenticateService {
         User user = userRepository.findByEmail(request.getEmail()).orElse(null);
 
         if (user != null) {
+            if (user instanceof Client client) {
+                if (client.getStatus() == ClientStatus.BLOCKED) {
+                    throw new AccountBlockedException("Your account has been blocked. Please contact support.");
+                }
+                if (client.getStatus() == ClientStatus.ARCHIVED) {
+                    // On ne révèle pas que le compte existe
+                    throw new BadCredentialsException("Bad credentials");
+                }
+            }
+
             bruteForceProtectionService.autoUnlockIfExpired(user);
             if (user.isAccountLocked()) {
                 throw new AccountLockedException(

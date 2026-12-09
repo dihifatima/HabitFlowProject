@@ -1,6 +1,6 @@
 package org.emsi.HabitFlowProject.entity;
 
-
+import org.emsi.HabitFlowProject.enumeration.ClientStatus;
 import org.emsi.HabitFlowProject.enumeration.NotificationFrequency;
 import org.emsi.HabitFlowProject.user.User;
 import jakarta.persistence.*;
@@ -32,5 +32,26 @@ public class Client extends User {
     @Builder.Default
     private boolean onboardingCompleted = false;
 
+    // ---------- Gestion par l'admin ----------
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private ClientStatus status = ClientStatus.ACTIVE;
 
+    private LocalDateTime blockedAt;
+
+    @Column(length = 255)
+    private String blockReason;
+
+    private LocalDateTime archivedAt;
+
+    /**
+     * Un client BLOCKED ou ARCHIVED est considéré comme verrouillé par Spring Security.
+     * Indépendant de accountLocked (brute-force) : autoUnlockIfExpired ne peut pas le débloquer.
+     */
+    @Override
+    public boolean isAccountNonLocked() {
+        return super.isAccountNonLocked()
+                && status != ClientStatus.BLOCKED
+                && status != ClientStatus.ARCHIVED;
+    }
 }

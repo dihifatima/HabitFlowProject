@@ -22,7 +22,7 @@ class AdminServiceImplTest {
     private AdminRepo adminRepo;
 
     @InjectMocks
-    private AdminServiceImpl service;
+    private AdminClientServiceImpl service;
 
     @Test
     void getAdminById_existing_returnsIt() {
