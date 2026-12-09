@@ -92,16 +92,28 @@ jobs:
 
       - checkout: self
 
+      # Java 21 pour la compilation Android / Gradle
+      - task: JavaToolInstaller@0
+        displayName: 'Install Java 21 for Android'
+        inputs:
+          versionSpec: '21'
+          jdkArchitectureOption: 'x64'
+          jdkSourceOption: 'PreInstalled'
+
       # Installation Flutter
       - script: |
           git clone https://github.com/flutter/flutter.git \
-            --depth 1 -b stable $(Agent.TempDirectory)/flutter
+            --depth 1 -b 3.38.1 $(Agent.TempDirectory)/flutter
           echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
         displayName: 'Install Flutter SDK'
 
-      # Vérification de la version Flutter
-      - script: flutter --version
-        displayName: 'Check Flutter Version'
+      # Vérification des versions Flutter et Java
+      - script: |
+          flutter config --jdk-dir="$JAVA_HOME"
+          java -version
+          flutter --version
+          flutter doctor -v
+        displayName: 'Check Flutter and Java Versions'
 
       # Installation des dépendances
       - script: flutter pub get
