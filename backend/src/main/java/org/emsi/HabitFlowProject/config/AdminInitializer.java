@@ -30,7 +30,7 @@ public class AdminInitializer implements CommandLineRunner {
     @Value("${app.admin.email}")
     private String adminEmail;
 
-    @Value("${app.admin.password")
+    @Value("${app.admin.password}")
     private String adminPassword;
 
     @Override
