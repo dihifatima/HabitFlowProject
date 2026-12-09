@@ -95,7 +95,7 @@ jobs:
       # Installation Flutter
       - script: |
           git clone https://github.com/flutter/flutter.git \
-            --depth 1 -b stable $(Agent.TempDirectory)/flutter
+            --depth 1 -b 3.38.1 $(Agent.TempDirectory)/flutter
           echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
         displayName: 'Install Flutter SDK'
 
