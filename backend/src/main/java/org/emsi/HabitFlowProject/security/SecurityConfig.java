@@ -1,9 +1,11 @@
 package org.emsi.HabitFlowProject.security;
 
 import lombok.RequiredArgsConstructor;
+import org.emsi.HabitFlowProject.entity.Client;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -55,6 +57,14 @@ public class SecurityConfig {
 
                                         ).permitAll()
                                         .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                                        .requestMatchers("/api/client/habits", "/api/client/habits/**",
+                                                "/api/client/categories", "/api/client/categories/**")
+                                        .access((authentication, context) -> new AuthorizationDecision(
+                                                authentication.get().getPrincipal() instanceof Client client
+                                                        && client.isEnabled()
+                                                        && client.isAccountNonLocked()
+                                                        && client.getAuthorities().stream()
+                                                        .anyMatch(authority -> "CLIENT".equals(authority.getAuthority()))))
                                         .requestMatchers("/api/client/**").hasAuthority("CLIENT")
                                         .anyRequest().authenticated()
 

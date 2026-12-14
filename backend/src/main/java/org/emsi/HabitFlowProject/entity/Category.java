@@ -25,6 +25,11 @@ public class Category {
     @Column(length = 50)
     private String icon;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id", updatable = false)
+    @Setter(AccessLevel.NONE)
+    private Client owner;
+
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
