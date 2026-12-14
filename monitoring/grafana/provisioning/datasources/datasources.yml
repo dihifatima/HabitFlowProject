@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  # L'uid de Prometheus est celui attendu par le dashboard "Spring Boot 3.x Statistics" : ne pas le changer.
+  - name: Prometheus
+    uid: befemf9rt4ydcc
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Loki
+    uid: hf-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100

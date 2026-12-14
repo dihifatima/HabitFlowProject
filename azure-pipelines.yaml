@@ -1,4 +1,3 @@
-
 # ==========================================
 # HABITFLOW - AZURE DEVOPS CI PIPELINE
 # Backend: Spring Boot / Java 21 / Maven
@@ -21,117 +20,185 @@ pr:
 pool:
   vmImage: 'ubuntu-latest'
 
-jobs:
+variables:
+  # A ADAPTER : proprietaire GitHub (minuscules) / nom de l'image
+  imageRepo: 'OWNER/habitflow-backend'
+  registryConnection: 'ghcr-habitflow'     # Service connection Azure DevOps (Docker Registry -> ghcr.io)
+  k8sConnection: 'k8s-staging'             # Service connection Azure DevOps (Kubernetes)
+
+stages:
 
   # ==========================================
-  # JOB 1 : BACKEND SPRING BOOT + SONARQUBE
+  # STAGE 1 : CI (inchange)
   # ==========================================
+  - stage: CI
+    displayName: 'CI - Build, Tests, Qualite'
+    jobs:
 
-  - job: Backend
-    displayName: 'Backend - Spring Boot'
+      # ==========================================
+      # JOB 1 : BACKEND SPRING BOOT + SONARQUBE
+      # ==========================================
 
-    steps:
+      - job: Backend
+        displayName: 'Backend - Spring Boot'
 
-      - checkout: self
+        steps:
 
-      # Installation de Java 21
-      - task: JavaToolInstaller@0
-        displayName: 'Install Java 21'
-        inputs:
-          versionSpec: '21'
-          jdkArchitectureOption: 'x64'
-          jdkSourceOption: 'PreInstalled'
+          - checkout: self
 
-      # Compilation + tests unitaires + analyse SonarQube
-      - script: |
-          chmod +x mvnw
-          ./mvnw clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-            -Dsonar.projectKey=dihifatima_HabitFlowProject \
-            -Dsonar.organization=dihifatima \
-            -Dsonar.host.url=https://sonarcloud.io \
-            -Dsonar.branch.name=$(Build.SourceBranchName)
-        workingDirectory: backend
-        displayName: 'Build, Test and SonarQube Analysis'
-        env:
-          SONAR_TOKEN: $(SONAR_TOKEN)
+          # Installation de Java 21
+          - task: JavaToolInstaller@0
+            displayName: 'Install Java 21'
+            inputs:
+              versionSpec: '21'
+              jdkArchitectureOption: 'x64'
+              jdkSourceOption: 'PreInstalled'
 
-      # Publication des résultats des tests
-      - task: PublishTestResults@2
-        displayName: 'Publish Backend Test Results'
-        condition: succeededOrFailed()
-        inputs:
-          testResultsFormat: 'JUnit'
-          testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml'
-          failTaskOnFailedTests: true
+          # Compilation + tests unitaires + analyse SonarQube
+          - script: |
+              chmod +x mvnw
+              ./mvnw clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                -Dsonar.projectKey=dihifatima_HabitFlowProject \
+                -Dsonar.organization=dihifatima \
+                -Dsonar.host.url=https://sonarcloud.io \
+                -Dsonar.branch.name=$(Build.SourceBranchName)
+            workingDirectory: backend
+            displayName: 'Build, Test and SonarQube Analysis'
+            env:
+              SONAR_TOKEN: $(SONAR_TOKEN)
 
-      # Publication du rapport de couverture JaCoCo
-      - task: PublishPipelineArtifact@1
-        displayName: 'Publish JaCoCo Report'
-        condition: succeeded()
-        inputs:
-          targetPath: 'backend/target/site/jacoco'
-          artifact: 'backend-jacoco-report-$(System.JobAttempt)'
+          # Publication des résultats des tests
+          - task: PublishTestResults@2
+            displayName: 'Publish Backend Test Results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml'
+              failTaskOnFailedTests: true
 
-      # Publication du fichier JAR
-      - task: PublishPipelineArtifact@1
-        displayName: 'Publish Backend JAR'
-        condition: succeeded()
-        inputs:
-          targetPath: 'backend/target/backend-0.0.1-SNAPSHOT.jar'
-          artifact: 'backend-build'
+          # Publication du rapport de couverture JaCoCo
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish JaCoCo Report'
+            condition: succeeded()
+            inputs:
+              targetPath: 'backend/target/site/jacoco'
+              artifact: 'backend-jacoco-report-$(System.JobAttempt)'
+
+          # Publication du fichier JAR
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish Backend JAR'
+            condition: succeeded()
+            inputs:
+              targetPath: 'backend/target/backend-0.0.1-SNAPSHOT.jar'
+              artifact: 'backend-build'
+
+
+      # ==========================================
+      # JOB 2 : MOBILE FLUTTER
+      # ==========================================
+
+      - job: Mobile
+        displayName: 'Mobile - Flutter'
+
+        steps:
+
+          - checkout: self
+
+          # Installation Flutter
+          - script: |
+              git clone https://github.com/flutter/flutter.git \
+                --depth 1 -b stable $(Agent.TempDirectory)/flutter
+              echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
+            displayName: 'Install Flutter SDK'
+
+          # Vérification de la version Flutter
+          - script: flutter --version
+            displayName: 'Check Flutter Version'
+
+          # Installation des dépendances
+          - script: flutter pub get
+            workingDirectory: mobile
+            displayName: 'Fetch Dependencies'
+
+          # Vérification du formatage
+          - script: dart format --output=none --set-exit-if-changed .
+            workingDirectory: mobile
+            displayName: 'Check Dart Formatting'
+
+          # Analyse statique
+          - script: flutter analyze
+            workingDirectory: mobile
+            displayName: 'Analyze Flutter Code'
+
+          # Exécution des tests Flutter
+          - script: flutter test --coverage
+            workingDirectory: mobile
+            displayName: 'Run Flutter Tests'
+
+          # Génération de l'APK
+          - script: flutter build apk --debug
+            workingDirectory: mobile
+            displayName: 'Build Debug APK'
+
+          # Publication de l'APK
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish Flutter APK'
+            condition: succeeded()
+            inputs:
+              targetPath: 'mobile/build/app/outputs/flutter-apk/app-debug.apk'
+              artifact: 'flutter-debug-apk'
 
 
   # ==========================================
-  # JOB 2 : MOBILE FLUTTER
+  # STAGE 2 : IMAGE DOCKER -> GHCR (main seulement)
   # ==========================================
+  - stage: Docker
+    displayName: 'Docker - Build & Push'
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: BuildPush
+        steps:
+          - checkout: self
+          - task: Docker@2
+            displayName: 'Build and push backend image'
+            inputs:
+              command: buildAndPush
+              containerRegistry: $(registryConnection)
+              repository: $(imageRepo)
+              Dockerfile: backend/Dockerfile
+              buildContext: backend
+              tags: |
+                $(Build.SourceVersion)
+                latest
 
-  - job: Mobile
-    displayName: 'Mobile - Flutter'
-
-    steps:
-
-      - checkout: self
-
-      # Installation Flutter
-      - script: |
-          git clone https://github.com/flutter/flutter.git \
-            --depth 1 -b stable $(Agent.TempDirectory)/flutter
-          echo "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
-        displayName: 'Install Flutter SDK'
-
-      # Vérification de la version Flutter
-      - script: flutter --version
-        displayName: 'Check Flutter Version'
-
-      # Installation des dépendances
-      - script: flutter pub get
-        workingDirectory: mobile
-        displayName: 'Fetch Dependencies'
-
-      # Vérification du formatage
-      - script: dart format --output=none --set-exit-if-changed .
-        workingDirectory: mobile
-        displayName: 'Check Dart Formatting'
-
-      # Analyse statique
-      - script: flutter analyze
-        workingDirectory: mobile
-        displayName: 'Analyze Flutter Code'
-
-      # Exécution des tests Flutter
-      - script: flutter test --coverage
-        workingDirectory: mobile
-        displayName: 'Run Flutter Tests'
-
-      # Génération de l'APK
-      - script: flutter build apk --debug
-        workingDirectory: mobile
-        displayName: 'Build Debug APK'
-
-      # Publication de l'APK
-      - task: PublishPipelineArtifact@1
-        displayName: 'Publish Flutter APK'
-        condition: succeeded()
-        inputs:
-          targetPath: 'mobile/build/app/outputs/flutter-apk/app-debug.apk'
-          artifact: 'flutter-debug-apk'
+  # ==========================================
+  # STAGE 3 : DEPLOIEMENT STAGING (Kubernetes)
+  # ==========================================
+  - stage: Deploy
+    displayName: 'CD - Deploy staging'
+    dependsOn: Docker
+    condition: succeeded()
+    jobs:
+      - deployment: Staging
+        environment: staging          # historique + approbation optionnelle dans Azure DevOps
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: Kubernetes@1
+                  displayName: 'kubectl apply'
+                  inputs:
+                    connectionType: 'Kubernetes Service Connection'
+                    kubernetesServiceEndpoint: $(k8sConnection)
+                    command: apply
+                    arguments: '-f infra/k8s/'
+                - task: Kubernetes@1
+                  displayName: 'Mise a jour de image (tag = commit)'
+                  inputs:
+                    connectionType: 'Kubernetes Service Connection'
+                    kubernetesServiceEndpoint: $(k8sConnection)
+                    namespace: habitflow
+                    command: set
+                    arguments: 'image deployment/hf-backend backend=ghcr.io/$(imageRepo):$(Build.SourceVersion)'

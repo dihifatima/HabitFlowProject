@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: hf-backend, namespace: habitflow }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: hf-backend } }
+  template:
+    metadata: { labels: { app: hf-backend } }
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/OWNER/habitflow-backend:latest   # remplacé par le CD (tag = SHA du commit)
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://hf-postgres:5432/habitflow" }
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: { secretKeyRef: { name: hf-db, key: POSTGRES_USER } }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: { secretKeyRef: { name: hf-db, key: POSTGRES_PASSWORD } }
+          readinessProbe:
+            httpGet: { path: /actuator/health, port: 8080 }
+            initialDelaySeconds: 30
+          resources:
+            requests: { cpu: 200m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: hf-backend, namespace: habitflow }
+spec:
+  type: NodePort          # accès simple en staging (minikube / kind)
+  selector: { app: hf-backend }
+  ports: [{ port: 80, targetPort: 8080, nodePort: 30080 }]

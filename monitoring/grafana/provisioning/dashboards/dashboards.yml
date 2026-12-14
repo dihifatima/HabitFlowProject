@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: HabitFlow
+    folder: HabitFlow
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
