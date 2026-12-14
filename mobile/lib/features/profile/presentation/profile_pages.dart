@@ -17,7 +17,7 @@ class ProfilePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profil')),
       bottomNavigationBar: session.isClient
-          ? const AccountNavigation(selectedIndex: 0)
+          ? const AccountNavigation(selected: AccountDestination.profile)
           : null,
       body: profile.when(
         loading: () => const LoadingView(),

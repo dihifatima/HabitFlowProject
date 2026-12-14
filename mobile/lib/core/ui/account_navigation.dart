@@ -4,21 +4,32 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/notifications/data/notifications_api.dart';
 
-class AccountNavigation extends ConsumerWidget {
-  const AccountNavigation({super.key, required this.selectedIndex});
+enum AccountDestination { habits, profile, notifications }
 
-  final int selectedIndex;
+class AccountNavigation extends ConsumerWidget {
+  const AccountNavigation({super.key, required this.selected});
+
+  final AccountDestination selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     const icon = Icon(Icons.notifications_none_rounded);
-    const selected = Icon(Icons.notifications_rounded);
+    const selectedBell = Icon(Icons.notifications_rounded);
     return NavigationBar(
-      selectedIndex: selectedIndex,
+      selectedIndex: selected.index,
       onDestinationSelected: (index) =>
-          context.go(index == 0 ? '/profil' : '/notifications'),
+          context.go(switch (AccountDestination.values[index]) {
+            AccountDestination.habits => '/habitudes',
+            AccountDestination.profile => '/profil',
+            AccountDestination.notifications => '/notifications',
+          }),
       destinations: [
+        const NavigationDestination(
+          icon: Icon(Icons.checklist_outlined),
+          selectedIcon: Icon(Icons.checklist_rounded),
+          label: 'Habitudes',
+        ),
         const NavigationDestination(
           icon: Icon(Icons.person_outline_rounded),
           selectedIcon: Icon(Icons.person_rounded),
@@ -27,8 +38,8 @@ class AccountNavigation extends ConsumerWidget {
         NavigationDestination(
           icon: unread == 0 ? icon : Badge.count(count: unread, child: icon),
           selectedIcon: unread == 0
-              ? selected
-              : Badge.count(count: unread, child: selected),
+              ? selectedBell
+              : Badge.count(count: unread, child: selectedBell),
           label: 'Notifications',
           tooltip: unread == 0
               ? 'Notifications'

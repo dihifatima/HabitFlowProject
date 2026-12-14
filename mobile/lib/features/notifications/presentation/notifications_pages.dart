@@ -56,7 +56,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           ),
         ],
       ),
-      bottomNavigationBar: const AccountNavigation(selectedIndex: 1),
+      bottomNavigationBar: const AccountNavigation(
+        selected: AccountDestination.notifications,
+      ),
       body: notifications.when(
         loading: () => const LoadingView(),
         error: (error, _) => ErrorView(error, onRetry: _refresh),
