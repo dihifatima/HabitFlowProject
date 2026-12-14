@@ -236,6 +236,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "CATEGORY_NOT_FOUND", "message", ex.getMessage()));
     }
 
+    @ExceptionHandler(HabitNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleHabitNotFound(HabitNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", "HABIT_NOT_FOUND", "message", ex.getMessage()));
+    }
+
     @ExceptionHandler(CategoryAlreadyExistsException.class)
     public ResponseEntity<Map<String, Object>> handleCategoryExists(CategoryAlreadyExistsException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
