@@ -42,6 +42,11 @@ jobs:
           jdkArchitectureOption: 'x64'
           jdkSourceOption: 'PreInstalled'
 
+      - script: |
+          docker version
+          docker info --format 'Engine={{.ServerVersion}} OS={{.OSType}}/{{.Architecture}} Storage={{.Driver}} Cgroup={{.CgroupVersion}}'
+        displayName: 'Docker Engine Diagnostics'
+
       # Compilation + tests unitaires + analyse SonarQube
       - script: |
           chmod +x mvnw
