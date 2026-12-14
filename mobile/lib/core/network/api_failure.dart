@@ -8,6 +8,7 @@ class ApiFailure implements Exception {
     this.message, {
     this.statusCode,
     this.businessCode,
+    this.errorCode,
     this.retryAfter,
   });
 
@@ -24,6 +25,7 @@ class ApiFailure implements Exception {
   final String message;
   final int? statusCode;
   final int? businessCode;
+  final String? errorCode;
   final Duration? retryAfter;
 
   @override
@@ -72,6 +74,7 @@ class ApiFailure implements Exception {
     final body = _errorBody(response?.data);
     final code = body['businessErrorCode'];
     final businessCode = code is int ? code : null;
+    final errorCode = body['error'] is String ? body['error'] as String : null;
     final retryAfter = businessCode == 302 || status == 429
         ? _retryDelay(response?.headers, body['retryAfterSeconds'], now)
         : null;
@@ -88,16 +91,22 @@ class ApiFailure implements Exception {
       308 => 'Ce code a déjà été utilisé.',
       310 => sessionExpired.message,
       311 => 'La connexion Google est momentanément indisponible.',
-      _ => switch (status) {
-        400 =>
+      _ => switch ((status, errorCode)) {
+        (409, 'CATEGORY_ALREADY_EXISTS') => 'Une catégorie porte déjà ce nom.',
+        (409, 'CATEGORY_IN_USE') =>
+          'Cette catégorie est utilisée par une habitude. Modifiez ou supprimez l’habitude avant de réessayer.',
+        (404, 'CATEGORY_NOT_FOUND') => 'Cette catégorie n’est plus disponible.',
+        (404, 'HABIT_NOT_FOUND') => 'Cette habitude n’est plus disponible.',
+        (400, _) =>
           _validationMessage(body['validationErrors']) ??
               'Vérifiez les informations saisies puis réessayez.',
-        401 => sessionExpired.message,
-        403 => 'Vous n’avez pas accès à cette action.',
-        404 => 'La ressource demandée est introuvable.',
-        409 => 'Cette modification est en conflit avec les données du serveur.',
-        429 => 'Trop de requêtes. Réessayez dans un moment.',
-        int code when code >= 500 =>
+        (401, _) => sessionExpired.message,
+        (403, _) => 'Vous n’avez pas accès à cette action.',
+        (404, _) => 'La ressource demandée est introuvable.',
+        (409, _) =>
+          'Cette modification est en conflit avec les données du serveur.',
+        (429, _) => 'Trop de requêtes. Réessayez dans un moment.',
+        (int code, _) when code >= 500 =>
           'Le serveur n’a pas pu traiter la demande. Réessayez.',
         _ => 'La demande n’a pas abouti. Réessayez.',
       },
@@ -106,6 +115,7 @@ class ApiFailure implements Exception {
       message,
       statusCode: status,
       businessCode: businessCode,
+      errorCode: errorCode,
       retryAfter: retryAfter,
     );
   }

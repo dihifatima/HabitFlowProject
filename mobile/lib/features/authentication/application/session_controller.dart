@@ -44,6 +44,16 @@ final sessionProvider = ChangeNotifierProvider<SessionController>((ref) {
 
 enum SessionPhase { checking, signedOut, signedIn, unavailable }
 
+final clientSessionProvider = Provider((ref) {
+  return ref.watch(
+    sessionProvider.select(
+      (session) => session.phase == SessionPhase.signedIn && session.isClient
+          ? (session, session._generation)
+          : null,
+    ),
+  );
+});
+
 class SessionController extends ChangeNotifier {
   SessionController(this._auth, this._store, [this._google]);
 

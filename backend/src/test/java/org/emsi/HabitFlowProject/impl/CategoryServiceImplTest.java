@@ -7,6 +7,7 @@ import org.emsi.HabitFlowProject.entity.Category;
 import org.emsi.HabitFlowProject.exception.CategoryAlreadyExistsException;
 import org.emsi.HabitFlowProject.exception.CategoryNotFoundException;
 import org.emsi.HabitFlowProject.repo.CategoryRepo;
+import org.emsi.HabitFlowProject.repo.HabitRepo;
 import org.emsi.HabitFlowProject.service.impl.CategoryServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ class CategoryServiceImplTest {
     @Mock
     private CategoryRepo categoryRepository;
 
+    @Mock
+    private HabitRepo habitRepository;
+
     @InjectMocks
     private CategoryServiceImpl service;
 
@@ -49,7 +53,7 @@ class CategoryServiceImplTest {
 
     @Test
     void getAll_returnsCategoriesMappedToResponsesInRepositoryOrder() {
-        when(categoryRepository.findAllByOrderByIdAsc())
+        when(categoryRepository.findAllByOwnerIsNullOrderByIdAsc())
                 .thenReturn(List.of(category(1L, "Sport", "dumbbell"), category(2L, "Santé", null)));
 
         List<CategoryResponse> result = service.getAll();
@@ -61,7 +65,7 @@ class CategoryServiceImplTest {
 
     @Test
     void getAll_noCategory_returnsEmptyList() {
-        when(categoryRepository.findAllByOrderByIdAsc()).thenReturn(List.of());
+        when(categoryRepository.findAllByOwnerIsNullOrderByIdAsc()).thenReturn(List.of());
 
         assertThat(service.getAll()).isEmpty();
     }
@@ -72,7 +76,7 @@ class CategoryServiceImplTest {
 
     @Test
     void getById_existing_returnsResponse() {
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category(1L, "Sport", "dumbbell")));
+        when(categoryRepository.findByIdAndOwnerIsNull(1L)).thenReturn(Optional.of(category(1L, "Sport", "dumbbell")));
 
         CategoryResponse result = service.getById(1L);
 
@@ -83,7 +87,7 @@ class CategoryServiceImplTest {
 
     @Test
     void getById_unknown_throwsCategoryNotFound() {
-        when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdAndOwnerIsNull(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getById(99L))
                 .isInstanceOf(CategoryNotFoundException.class)
@@ -96,7 +100,7 @@ class CategoryServiceImplTest {
 
     @Test
     void create_success_trimsNameSavesAndReturnsResponseWithGeneratedId() {
-        when(categoryRepository.existsByNameIgnoreCase("Sport")).thenReturn(false);
+        when(categoryRepository.existsByOwnerIsNullAndNameIgnoreCase("Sport")).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> {
             Category saved = inv.getArgument(0);
             saved.setId(10L);
@@ -118,7 +122,7 @@ class CategoryServiceImplTest {
 
         service.create(new CategoryRequest("  Sport ", null));
 
-        verify(categoryRepository).existsByNameIgnoreCase("Sport");
+        verify(categoryRepository).existsByOwnerIsNullAndNameIgnoreCase("Sport");
     }
 
     @Test
@@ -132,7 +136,7 @@ class CategoryServiceImplTest {
 
     @Test
     void create_duplicateName_throwsAndSavesNothing() {
-        when(categoryRepository.existsByNameIgnoreCase("sport")).thenReturn(true);
+        when(categoryRepository.existsByOwnerIsNullAndNameIgnoreCase("sport")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(new CategoryRequest("sport", "x")))
                 .isInstanceOf(CategoryAlreadyExistsException.class)
@@ -148,8 +152,8 @@ class CategoryServiceImplTest {
     @Test
     void update_success_changesNameAndIconThenSaves() {
         Category existing = category(1L, "Sport", "dumbbell");
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Fitness", 1L)).thenReturn(false);
+        when(categoryRepository.findByIdAndOwnerIsNull(1L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.existsByOwnerIsNullAndNameIgnoreCaseAndIdNot("Fitness", 1L)).thenReturn(false);
         when(categoryRepository.save(existing)).thenReturn(existing);
 
         CategoryResponse result = service.update(1L, new CategoryRequest(" Fitness ", "run"));
@@ -163,9 +167,9 @@ class CategoryServiceImplTest {
     @Test
     void update_sameNameOnSameCategory_isAllowed() {
         Category existing = category(1L, "Sport", "dumbbell");
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.findByIdAndOwnerIsNull(1L)).thenReturn(Optional.of(existing));
         // la requête exclut l'id courant : renommer en "Sport" ne doit donc pas être un doublon
-        when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Sport", 1L)).thenReturn(false);
+        when(categoryRepository.existsByOwnerIsNullAndNameIgnoreCaseAndIdNot("Sport", 1L)).thenReturn(false);
         when(categoryRepository.save(existing)).thenReturn(existing);
 
         CategoryResponse result = service.update(1L, new CategoryRequest("Sport", "new-icon"));
@@ -176,8 +180,8 @@ class CategoryServiceImplTest {
     @Test
     void update_nameUsedByAnotherCategory_throwsAndDoesNotSave() {
         Category existing = category(1L, "Sport", "dumbbell");
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Santé", 1L)).thenReturn(true);
+        when(categoryRepository.findByIdAndOwnerIsNull(1L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.existsByOwnerIsNullAndNameIgnoreCaseAndIdNot("Santé", 1L)).thenReturn(true);
 
         assertThatThrownBy(() -> service.update(1L, new CategoryRequest("Santé", null)))
                 .isInstanceOf(CategoryAlreadyExistsException.class)
@@ -188,13 +192,13 @@ class CategoryServiceImplTest {
 
     @Test
     void update_unknownCategory_throwsNotFoundWithoutCheckingDuplicates() {
-        when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdAndOwnerIsNull(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.update(99L, new CategoryRequest("Sport", null)))
                 .isInstanceOf(CategoryNotFoundException.class)
                 .hasMessage("Category not found with id 99");
 
-        verify(categoryRepository, never()).existsByNameIgnoreCaseAndIdNot(anyString(), anyLong());
+        verify(categoryRepository, never()).existsByOwnerIsNullAndNameIgnoreCaseAndIdNot(anyString(), anyLong());
         verify(categoryRepository, never()).save(any());
     }
 
@@ -205,7 +209,7 @@ class CategoryServiceImplTest {
     @Test
     void delete_existing_deletesEntityAndReturnsMessage() {
         Category existing = category(1L, "Sport", "dumbbell");
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.findByIdAndOwnerIsNull(1L)).thenReturn(Optional.of(existing));
 
         MessageResponse result = service.delete(1L);
 
@@ -215,7 +219,7 @@ class CategoryServiceImplTest {
 
     @Test
     void delete_unknown_throwsNotFoundAndDeletesNothing() {
-        when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdAndOwnerIsNull(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete(99L))
                 .isInstanceOf(CategoryNotFoundException.class);
