@@ -9,6 +9,10 @@ import 'features/admin/presentation/admin_categories_page.dart';
 import 'features/admin/presentation/admin_profile_page.dart';
 import 'features/authentication/application/session_controller.dart';
 import 'features/authentication/presentation/auth_pages.dart';
+import 'features/categories/presentation/categories_page.dart';
+import 'features/habits/presentation/habit_detail_page.dart';
+import 'features/habits/presentation/habit_form_page.dart';
+import 'features/habits/presentation/habits_page.dart';
 import 'features/notifications/presentation/notifications_pages.dart';
 import 'features/profile/presentation/profile_pages.dart';
 
@@ -33,6 +37,9 @@ final _routerProvider = Provider<GoRouter>((ref) {
       if (!session.isAdmin && path.startsWith('/admin')) return '/profil';
       if (!session.isClient &&
           (path.startsWith('/notifications') ||
+              path == '/habitudes' ||
+              path.startsWith('/habitudes/') ||
+              path == '/categories' ||
               path == '/profil/photo' ||
               path == '/profil/preferences')) {
         return '/profil';
@@ -94,6 +101,26 @@ final _routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: '/habitudes',
+        builder: (_, _) => const HabitsPage(),
+        routes: [
+          GoRoute(path: 'nouvelle', builder: (_, _) => const HabitFormPage()),
+          GoRoute(
+            path: ':habitId',
+            builder: (_, state) =>
+                HabitDetailPage(habitId: state.pathParameters['habitId']!),
+            routes: [
+              GoRoute(
+                path: 'modifier',
+                builder: (_, state) =>
+                    HabitFormPage(habitId: state.pathParameters['habitId']!),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(path: '/categories', builder: (_, _) => const CategoriesPage()),
       GoRoute(
         path: '/notifications',
         builder: (_, _) => const NotificationsPage(),

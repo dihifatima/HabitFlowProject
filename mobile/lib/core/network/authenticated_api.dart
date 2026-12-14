@@ -21,12 +21,14 @@ class AuthenticatedApi {
     String path, {
     required T Function(Object?) decode,
     Map<String, Object?>? body,
+    Map<String, Object?>? query,
     bool plainText = false,
   }) => _session.withAccessToken(
     (token) => _api.request(
       method,
       path,
       body: body,
+      query: query,
       accessToken: token,
       plainText: plainText,
       decode: decode,
