@@ -52,6 +52,9 @@ public class SecurityConfig {
                                                 "/api/connectors/github/callback",
                                                 "/api/webhooks/github/**",
                                                 "/actuator/health",
+                                                "/actuator/health/liveness",
+                                                "/actuator/health/readiness",
+                                                "/actuator/prometheus",
                                                 "/error"
 
 

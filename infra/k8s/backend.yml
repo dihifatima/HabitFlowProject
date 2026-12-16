@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: hf-backend, namespace: habitflow }
+spec:
+  replicas: 2
+  progressDeadlineSeconds: 420
+  selector: { matchLabels: { app: hf-backend } }
+  template:
+    metadata: { labels: { app: hf-backend } }
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: hf-ghcr
+      containers:
+        - name: backend
+          # Le script rend la référence GHCR par digest avant d'envoyer ce manifeste.
+          image: habitflow-backend-image:unrendered
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 8081 }
+          envFrom:
+            - secretRef: { name: hf-backend }
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: "prod,staging" }
+            - { name: DB_URL, value: "jdbc:postgresql://hf-postgres:5432/habitflow" }
+            - name: DB_USERNAME
+              valueFrom: { secretKeyRef: { name: hf-db, key: POSTGRES_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: hf-db, key: POSTGRES_PASSWORD } }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: management }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 200m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }

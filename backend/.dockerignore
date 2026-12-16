@@ -1,0 +1,15 @@
+**
+!pom.xml
+!src/
+!src/main/
+!src/main/**
+src/main/**/.env*
+src/main/**/*.pem
+src/main/**/*.key
+src/main/**/*.p12
+src/main/**/*.pfx
+src/main/**/*.jks
+src/main/**/kubeconfig*
+src/main/**/*.kubeconfig
+src/main/**/*.tfstate*
+src/main/**/secrets/
