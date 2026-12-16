@@ -56,6 +56,7 @@ class SessionController extends ChangeNotifier {
   String? notice;
   List<String> _roles = const [];
   bool get isClient => _roles.contains('CLIENT');
+  bool get isAdmin => _roles.contains('ADMIN');
 
   SessionTokens? _tokens;
   Future<SessionTokens>? _refreshing;

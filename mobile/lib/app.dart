@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/ui/account_ui.dart';
+import 'features/admin/presentation/admin_accounts_page.dart';
+import 'features/admin/presentation/admin_categories_page.dart';
+import 'features/admin/presentation/admin_profile_page.dart';
 import 'features/authentication/application/session_controller.dart';
 import 'features/authentication/presentation/auth_pages.dart';
 import 'features/notifications/presentation/notifications_pages.dart';
@@ -25,7 +28,9 @@ final _routerProvider = Provider<GoRouter>((ref) {
       if (session.phase == SessionPhase.signedOut) {
         return enteringAccount ? null : '/connexion';
       }
-      if (enteringAccount || path == '/session') return '/profil';
+      final home = session.isAdmin ? '/admin/comptes' : '/profil';
+      if (enteringAccount || path == '/session') return home;
+      if (!session.isAdmin && path.startsWith('/admin')) return '/profil';
       if (!session.isClient &&
           (path.startsWith('/notifications') ||
               path == '/profil/photo' ||
@@ -60,8 +65,17 @@ final _routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/admin/comptes',
+        builder: (_, _) => const AdminAccountsPage(),
+      ),
+      GoRoute(
+        path: '/admin/categories',
+        builder: (_, _) => const AdminCategoriesPage(),
+      ),
+      GoRoute(
         path: '/profil',
-        builder: (_, _) => const ProfilePage(),
+        builder: (_, _) =>
+        session.isAdmin ? const AdminProfilePage() : const ProfilePage(),
         routes: [
           GoRoute(path: 'modifier', builder: (_, _) => const EditProfilePage()),
           GoRoute(path: 'photo', builder: (_, _) => const EditPicturePage()),
@@ -76,7 +90,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (_, _) =>
-                const NotificationPreferencesPage(backTo: '/profil'),
+            const NotificationPreferencesPage(backTo: '/profil'),
           ),
         ],
       ),
@@ -87,7 +101,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (_, _) =>
-                const NotificationPreferencesPage(backTo: '/notifications'),
+            const NotificationPreferencesPage(backTo: '/notifications'),
           ),
         ],
       ),
