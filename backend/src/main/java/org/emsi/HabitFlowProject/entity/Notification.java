@@ -3,13 +3,16 @@ package org.emsi.HabitFlowProject.entity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -30,8 +33,20 @@ public class Notification {
 
    @PrePersist
     protected  void onCreate(){
-       this.createdAt= LocalDateTime.now();
+       this.createdAt= LocalDateTime.now(ZoneId.systemDefault());
    }
 
 
- }
+    @Override
+    public final boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        return other instanceof Notification entity && getId() != null && getId().equals(entity.getId());
+    }
+
+    @Override
+    public final int hashCode() {
+        return Notification.class.hashCode();
+    }
+}

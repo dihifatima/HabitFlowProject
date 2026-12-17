@@ -8,7 +8,6 @@ import org.emsi.HabitFlowProject.entity.Client;
 import org.emsi.HabitFlowProject.testutil.TestData;
 import org.emsi.HabitFlowProject.user.Token;
 import org.emsi.HabitFlowProject.user.TokenRepository;
-import org.emsi.HabitFlowProject.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,8 +45,6 @@ class EmailServiceTest {
     private SpringTemplateEngine templateEngine;
     @Mock
     private TokenRepository tokenRepository;
-    @Mock
-    private UserRepository userRepository;
 
     private EmailService emailService;
     private MimeMessage mimeMessage;
@@ -55,7 +52,7 @@ class EmailServiceTest {
 
     @BeforeEach
     void setUp() {
-        emailService = new EmailService(mailSender, templateEngine, tokenRepository, userRepository);
+        emailService = new EmailService(mailSender, templateEngine, tokenRepository);
         ReflectionTestUtils.setField(emailService, "activationUrl", "http://localhost:4200/activate-account");
         ReflectionTestUtils.setField(emailService, "resetPasswordUrl", "http://localhost:4200/reset-password");
         ReflectionTestUtils.setField(emailService, "mailUsername", "");
@@ -120,15 +117,14 @@ class EmailServiceTest {
     }
 
     @Test
-    void sendValidationEmail_smtpFailure_rollsBackTokenAndUserThenThrows() {
+    void sendValidationEmail_smtpFailurePropagatesCheckedExceptionToTheTransaction() {
         doThrow(new MailSendException("smtp down")).when(mailSender).send(any(MimeMessage.class));
 
         assertThatThrownBy(() -> emailService.sendValidationEmail(user))
                 .isInstanceOf(MessagingException.class)
                 .hasMessageContaining("fatima@emsi.ma");
 
-        verify(tokenRepository).deleteByUserId(1L);
-        verify(userRepository).deleteById(1L);
+        verify(tokenRepository, never()).deleteByUserId(1L);
     }
 
     // ---------- sendPasswordResetEmail ----------
@@ -145,7 +141,6 @@ class EmailServiceTest {
         verify(mailSender).send(mimeMessage);
         // l'envoi d'un reset ne doit pas créer de token d'activation ni toucher aux comptes
         verify(tokenRepository, never()).save(any(Token.class));
-        verify(userRepository, never()).deleteById(any());
     }
 
     // ---------- sendEmail ----------

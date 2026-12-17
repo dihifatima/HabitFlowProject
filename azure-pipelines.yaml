@@ -47,6 +47,7 @@ stages:
         steps:
 
           - checkout: self
+            fetchDepth: 0
 
           # Installation de Java 21
           - task: JavaToolInstaller@0
@@ -69,11 +70,21 @@ stages:
               if [ "$BUILD_SOURCEBRANCH" = refs/heads/main ]; then
                 gate=true
               fi
-              ./mvnw clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+              ./mvnw clean verify
+              if [ ! -s target/site/jacoco/jacoco.xml ]; then
+                echo "Rapport XML JaCoCo absent ou vide."
+                exit 1
+              fi
+              echo "##vso[task.setvariable variable=JacocoReportReady]true"
+              sonar_context=()
+              if [ "$BUILD_REASON" != PullRequest ]; then
+                sonar_context+=("-Dsonar.branch.name=${BUILD_SOURCEBRANCH#refs/heads/}")
+              fi
+              ./mvnw org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                 -Dsonar.projectKey=dihifatima_HabitFlowProject \
                 -Dsonar.organization=dihifatima \
                 -Dsonar.host.url=https://sonarcloud.io \
-                -Dsonar.branch.name=$(Build.SourceBranchName) \
+                "${sonar_context[@]}" \
                 -Dsonar.qualitygate.wait="$gate" -Dsonar.qualitygate.timeout=600
             workingDirectory: backend
             displayName: 'Build, Test and SonarQube Analysis'
@@ -92,7 +103,7 @@ stages:
           # Publication du rapport de couverture JaCoCo
           - task: PublishPipelineArtifact@1
             displayName: 'Publish JaCoCo Report'
-            condition: succeeded()
+            condition: and(succeededOrFailed(), eq(variables['JacocoReportReady'], 'true'))
             inputs:
               targetPath: 'backend/target/site/jacoco'
               artifact: 'backend-jacoco-report-$(System.JobAttempt)'

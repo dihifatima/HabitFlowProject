@@ -10,6 +10,7 @@ import org.emsi.HabitFlowProject.enumeration.HabitState;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -78,12 +79,12 @@ public class Habit {
 
     @PrePersist
     void onCreate() {
-        createdAt = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        createdAt = LocalDateTime.now(ZoneId.systemDefault()).truncatedTo(ChronoUnit.MICROS);
         updatedAt = createdAt;
     }
 
     @PreUpdate
     void onUpdate() {
-        updatedAt = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        updatedAt = LocalDateTime.now(ZoneId.systemDefault()).truncatedTo(ChronoUnit.MICROS);
     }
 }

@@ -3,6 +3,10 @@ package org.emsi.HabitFlowProject.integration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.Cookie;
 import org.emsi.HabitFlowProject.controller.dto.HabitCreateRequest;
 import org.emsi.HabitFlowProject.entity.Client;
 import org.emsi.HabitFlowProject.enumeration.ClientStatus;
@@ -23,6 +27,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -30,6 +35,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -37,6 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -49,6 +57,8 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -57,17 +67,22 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.admin.email=admin-recette@habitflow.test")
+        properties = {"app.admin.email=admin-recette@habitflow.test", "app.cors.allowed-origins=https://app.habitflow.test"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Testcontainers
@@ -109,6 +124,8 @@ class HabitsPostgresTest {
     @Autowired private RoleRepository roles;
     @Autowired private JwtService jwt;
     @Autowired private HabitService habitService;
+    @Autowired private EntityManager entities;
+    @MockBean private JavaMailSender mail;
 
     @Value("${app.admin.email}")
     private String adminEmail;
@@ -129,6 +146,153 @@ class HabitsPostgresTest {
         otherAccess = jwt.generateAccessToken(other);
         commonId = database.queryForObject("select id from category where owner_id is null and name = 'Lecture'",
                 Long.class);
+    }
+
+    @Test
+    void acceptsFlutterWebPreflightAndRejectsUnlistedOriginsAndHeaders() throws Exception {
+        for (String origin : List.of("http://localhost:50896", "https://app.habitflow.test")) {
+            mvc.perform(options(RECORD, UUID.randomUUID())
+                            .header(HttpHeaders.ORIGIN, origin)
+                            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PUT")
+                            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization, content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin))
+                    .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS));
+        }
+        mvc.perform(options("/api/admin/clients/{id}/block", owner.getId())
+                        .header(HttpHeaders.ORIGIN, "https://app.habitflow.test")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PATCH"))
+                .andExpect(status().isOk());
+        mvc.perform(options("/auth/refresh")
+                        .header(HttpHeaders.ORIGIN, "https://app.habitflow.test.example.org")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+        mvc.perform(options("/auth/google")
+                        .header(HttpHeaders.ORIGIN, "https://app.habitflow.test")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "x-unapproved"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void requiresExplicitBearerForWritesAndKeepsCsrfOutsideTheStatelessRoutes() throws Exception {
+        var payload = json.writeValueAsString(habitRequest("Sans identité implicite", commonId));
+        mvc.perform(post(HABITS).contentType(APPLICATION_JSON).content(payload)
+                        .cookie(new Cookie("access_token", ownerAccess), new Cookie("JSESSIONID", ownerAccess)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(HABITS).contentType(APPLICATION_JSON).content(payload)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.generateRefreshToken(owner)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(HABITS).contentType(APPLICATION_JSON).content(payload)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerAccess)
+                        .header(HttpHeaders.ORIGIN, "https://untrusted.habitflow.test"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(HABITS).contentType(APPLICATION_JSON).content(payload)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerAccess)
+                        .header(HttpHeaders.ORIGIN, "https://app.habitflow.test"))
+                .andExpect(status().isCreated())
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+        mvc.perform(post("/unmapped-write").header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerAccess))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/auth/google").contentType(APPLICATION_JSON).content("{\"idToken\":\"invalid\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void authenticatesActivatesRotatesAndResetsWithPostgresAndNoCsrfToken() throws Exception {
+        when(mail.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
+        String email = UUID.randomUUID() + "@habitflow.test";
+        String firstPassword = "initial-test-password";
+        register(email, firstPassword).andExpect(status().isAccepted());
+        login(email, firstPassword).andExpect(status().isUnauthorized());
+
+        String activation = latestCode(email);
+        assertThat(activation).matches("[0-9]{6}");
+        mvc.perform(get("/auth/activate-account").param("token", activation)).andExpect(status().isOk());
+        JsonNode signedIn = read(login(email, firstPassword).andExpect(status().isOk()).andReturn());
+        send(get("/auth/me"), signedIn.path("accessToken").asText(), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email));
+        String originalRefresh = signedIn.path("refreshToken").asText();
+        var rotated = read(publicPost("/auth/refresh", Map.of("refreshToken", originalRefresh))
+                .andExpect(status().isOk()).andReturn());
+        publicPost("/auth/refresh", Map.of("refreshToken", originalRefresh))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.businessErrorCode").value(308));
+        publicPost("/auth/refresh", Map.of("refreshToken", rotated.path("refreshToken").asText()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.businessErrorCode").value(308));
+
+        String newPassword = "replacement-test-password";
+        publicPost("/auth/forgot-password", Map.of("email", email)).andExpect(status().isOk());
+        String resetCode = latestCode(email);
+        publicPost("/auth/reset-password", Map.of("token", resetCode, "newPassword", newPassword))
+                .andExpect(status().isOk());
+        login(email, firstPassword).andExpect(status().isUnauthorized());
+        login(email, newPassword).andExpect(status().isOk());
+    }
+
+    @Test
+    void checkedMailFailureRollsBackRegistrationAndKeepsExistingAccountOnActivationRetry() throws Exception {
+        when(mail.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
+        String first = UUID.randomUUID() + "@habitflow.test";
+        register(first, "integration-test-password").andExpect(status().isAccepted());
+        String expiredCode = latestCode(first);
+        database.update("update token set expired_at = '2000-01-01' where token = ?", expiredCode);
+        mvc.perform(get("/auth/activate-account").param("token", expiredCode))
+                .andExpect(jsonPath("$.businessErrorCode").value(307));
+        assertThat(database.queryForObject("select count(*) from token where user_id = "
+                + "(select id from _user where email = ?)", Integer.class, first)).isEqualTo(2);
+
+        doThrow(new MailSendException("SMTP test failure")).when(mail).send(any(MimeMessage.class));
+        mvc.perform(get("/auth/activate-account").param("token", expiredCode))
+                .andExpect(status().isInternalServerError());
+        assertThat(users.findByEmail(first)).isPresent();
+        assertThat(database.queryForObject("select count(*) from token where user_id = "
+                + "(select id from _user where email = ?)", Integer.class, first)).isEqualTo(2);
+        String second = UUID.randomUUID() + "@habitflow.test";
+        register(second, "integration-test-password").andExpect(status().isInternalServerError());
+        assertThat(users.findByEmail(second)).isEmpty();
+    }
+
+    @Test
+    @Transactional
+    void persistedIdentityStaysStableAcrossProxiesAndProfileChanges() {
+        Long ownerId = owner.getId();
+        var accounts = new HashSet<>(List.of(owner));
+        entities.flush();
+        entities.clear();
+        Client reference = entities.getReference(Client.class, ownerId);
+        reference.setFirstname("Renamed");
+        assertThat(accounts).contains(reference);
+        assertThat(owner).isEqualTo(reference);
+        assertThat(reference).isNotEqualTo(other);
+        assertThat(reference).isNotEqualTo(Client.builder().build());
+    }
+
+    @Test
+    void profilesWithNoStoredNotificationPreferenceUseTheExistingDefault() throws Exception {
+        database.update("update client set notification_frequency = null where id = ?", owner.getId());
+        send(get("/client/profile"), ownerAccess, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notificationFrequency").value("REALTIME"));
+    }
+
+    private ResultActions publicPost(String route, Object body) throws Exception {
+        return mvc.perform(post(route).contentType(APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    private ResultActions register(String email, String password) throws Exception {
+        return publicPost("/auth/register", Map.of("firstname", "Test", "lastname", "Account",
+                "email", email, "password", password));
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return publicPost("/auth/login", Map.of("email", email, "password", password));
+    }
+
+    private String latestCode(String email) {
+        return database.queryForObject("""
+                select t.token from token t join _user u on u.id = t.user_id
+                where u.email = ? order by t.id desc limit 1
+                """, String.class, email);
     }
 
     @Test

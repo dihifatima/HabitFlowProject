@@ -14,16 +14,15 @@ import org.emsi.HabitFlowProject.user.User;
 import org.emsi.HabitFlowProject.user.UserRepository;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
-import com.google.api.client.http.javanet.NetHttpTransport;
-import com.google.api.client.json.gson.GsonFactory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.emsi.HabitFlowProject.exception.AccountBlockedException;
+import org.emsi.HabitFlowProject.enumeration.ClientStatus;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -35,36 +34,43 @@ public class GoogleAuthService {
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
     private final AuthTokenService authTokenService;
-    private final BruteForceProtectionService bruteForceProtectionService; // <-- ajouté
-
-    @Value("${google.client.id}")
-    private String googleClientId;
+    private final BruteForceProtectionService bruteForceProtectionService;
+    private final GoogleIdTokenVerifier verifier;
 
     public AuthenticationResponse authenticate(GoogleAuthenticateRequest request) {
 
         GoogleIdToken idToken;
         try {
-            GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
-                    new NetHttpTransport(), new GsonFactory())
-                    .setAudience(Collections.singletonList(googleClientId))
-                    .build();
             idToken = verifier.verify(request.getIdToken());
+        } catch (IllegalArgumentException ex) {
+            throw new BadCredentialsException("Invalid Google token", ex);
         } catch (IOException | GeneralSecurityException e) {
             throw new GoogleAuthUnavailableException("Google verification service unreachable", e);
         }
 
         if (idToken == null) {
-            throw new BadCredentialsException("Invalid Google   token");
+            throw new BadCredentialsException("Invalid Google token");
         }
 
         GoogleIdToken.Payload payload = idToken.getPayload();
         String email = payload.getEmail();
+        if (email == null || email.isBlank() || !Boolean.TRUE.equals(payload.getEmailVerified())) {
+            throw new BadCredentialsException("Invalid Google token");
+        }
         String firstname = (String) payload.get("given_name");
         String lastname = (String) payload.get("family_name");
 
         User user = userRepository.findByEmail(email)
                 .orElseGet(() -> createGoogleUser(email, firstname, lastname));
 
+        if (user instanceof Client client) {
+            if (client.getStatus() == ClientStatus.BLOCKED) {
+                throw new AccountBlockedException("Your account has been blocked. Please contact support.");
+            }
+            if (client.getStatus() == ClientStatus.ARCHIVED) {
+                throw new BadCredentialsException("Bad credentials");
+            }
+        }
         // Même contrôle que le login classique : un compte verrouillé (bruteforce
         // détecté sur le mot de passe local, par ex.) reste bloqué même via Google.
         bruteForceProtectionService.autoUnlockIfExpired(user);
@@ -73,6 +79,9 @@ public class GoogleAuthService {
                     BusinessErrorCodes.Account_LOCKED.getDescription(),
                     user.getLockedUntil()
             );
+        }
+        if (!user.isEnabled()) {
+            throw new DisabledException("User is disabled");
         }
 
         return authTokenService.issueTokens(user);

@@ -11,6 +11,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -155,5 +156,17 @@ class JwtFilterTest {
         assertThat(chain.getRequest()).isNotNull();
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(userDetailsService, never()).loadUserByUsername(anyString());
+    }
+
+    @Test
+    void validTokenForADeletedAccountLeavesTheRequestUnauthenticated() throws Exception {
+        bearer(jwtService.generateAccessToken(user));
+        when(userDetailsService.loadUserByUsername(user.getEmail()))
+                .thenThrow(new UsernameNotFoundException("Deleted account"));
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isSameAs(request);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 }
