@@ -10,4 +10,5 @@ public interface AdminClientService {
     MessageResponse blockClient(Long id, String reason);
     MessageResponse unblockClient(Long id);
     MessageResponse archiveClient(Long id);
+    AdminClientResponse getClient(Long id);
 }

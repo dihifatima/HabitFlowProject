@@ -53,12 +53,14 @@ Future<void> runAdminAction(
 class AdminScaffold extends ConsumerWidget {
   const AdminScaffold({
     super.key,
+    this.backTo = '/admin/tableau',
     required this.index,
     required this.title,
     required this.subtitle,
     required this.children,
   });
 
+  final String backTo;
   final int index;
   final String title;
   final String subtitle;
@@ -196,13 +198,15 @@ class _AdminNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              item(0, Icons.person_outline, 'Comptes',
+              item(0, Icons.dashboard_outlined, 'Tableau',
+                      () => context.go('/admin/tableau')),
+              item(1, Icons.people_outline, 'Comptes',
                       () => context.go('/admin/comptes')),
-              item(1, Icons.format_list_bulleted, 'Référentiel',
+              item(2, Icons.format_list_bulleted, 'Référentiel',
                       () => context.go('/admin/categories')),
-              item(2, Icons.account_circle_outlined, 'Profil',
+              item(3, Icons.account_circle_outlined, 'Profil',
                       () => context.go('/profil')),
-              item(3, Icons.chevron_left, 'Quitter', onQuit),
+              item(4, Icons.chevron_left, 'Quitter', onQuit),
             ],
           ),
         ),

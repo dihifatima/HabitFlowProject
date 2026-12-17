@@ -1,3 +1,4 @@
+
 package org.emsi.HabitFlowProject.security;
 
 import io.jsonwebtoken.JwtException;
@@ -31,12 +32,14 @@ public class JwtFilter extends OncePerRequestFilter {
             @NotNull FilterChain filterChain
     ) throws ServletException, IOException {
 
-        if (request.getServletPath().contains("/api/v1/auth")) {
+        // Ignorer les endpoints d'authentification
+        if (request.getServletPath().startsWith("/api/v1/auth")) {
             filterChain.doFilter(request, response);
             return;
         }
 
         final String authHeader = request.getHeader("Authorization");
+
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
@@ -45,29 +48,40 @@ public class JwtFilter extends OncePerRequestFilter {
         final String jwt = authHeader.substring(7);
 
         try {
-            // Un refresh token ne doit JAMAIS servir à accéder à un endpoint protégé.
-            if (!jwtService.isAccessToken(jwt)) {
-                filterChain.doFilter(request, response);
-                return;
-            }
-
             final String userEmail = jwtService.extractUsername(jwt);
 
-            if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
-                if (jwtService.isTokenValid(jwt, userDetails)) {
-                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities()
+            if (userEmail != null &&
+                    SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                // Charger les informations de l'utilisateur
+                UserDetails userDetails =
+                        userDetailsService.loadUserByUsername(userEmail);
+
+                // Vérifier la validité du token et l'état du compte
+                if (userDetails.isEnabled()
+                        && userDetails.isAccountNonLocked()
+                        && jwtService.isTokenValid(jwt, userDetails)) {
+
+                    UsernamePasswordAuthenticationToken authToken =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities()
+                            );
+
+                    authToken.setDetails(
+                            new WebAuthenticationDetailsSource()
+                                    .buildDetails(request)
                     );
-                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authToken);
+
+                    SecurityContextHolder.getContext()
+                            .setAuthentication(authToken);
                 }
             }
+
         } catch (JwtException ex) {
-            // Token expiré, malformé, signature invalide... : on ne authentifie
-            // simplement pas la requête. C'est Spring Security (via le point
-            // d'entrée configuré dans SecurityConfig) qui décidera de la réponse
-            // à renvoyer - jamais une exception non gérée ici.
+
+            // Token expiré, malformé ou signature invalide
             SecurityContextHolder.clearContext();
         }
 

@@ -34,6 +34,12 @@ public class GlobalExceptionHandler {
                         .build());
     }
 
+    @ExceptionHandler(RoleAssignmentException.class)
+    public ResponseEntity<Map<String, Object>> handleRoleAssignment(RoleAssignmentException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "INVALID_ROLE_ASSIGNMENT", "message", ex.getMessage()));
+    }
+
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ExceptionResponse> handleException(DisabledException exp) {
         return ResponseEntity

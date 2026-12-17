@@ -1,10 +1,10 @@
 package org.emsi.HabitFlowProject.controller.dto;
 
-// AdminClientResponse.java
-
 import lombok.Builder;
 import org.emsi.HabitFlowProject.enumeration.ClientStatus;
+
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Builder
 public record AdminClientResponse(
@@ -12,8 +12,11 @@ public record AdminClientResponse(
         String firstname,
         String lastname,
         String email,
-        boolean enabled,          // email activé ou non
+        boolean enabled,
         ClientStatus status,
+        List<String> roles,
+        LocalDateTime createdAt,
+        LocalDateTime lastActiveAt,
         LocalDateTime blockedAt,
         String blockReason,
         LocalDateTime archivedAt

@@ -30,6 +30,11 @@ public class AdminClientController {
         return ResponseEntity.ok(adminClientService.getClients(status, search, page, size));
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<AdminClientResponse> getClient(@PathVariable Long id) {
+        return ResponseEntity.ok(adminClientService.getClient(id));
+    }
+
     @PatchMapping("/{id}/block")
     public ResponseEntity<MessageResponse> block(
             @PathVariable Long id,
