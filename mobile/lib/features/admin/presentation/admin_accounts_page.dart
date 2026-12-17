@@ -15,54 +15,57 @@ class AdminAccountsPage extends ConsumerWidget {
       index: 0,
       title: 'Comptes',
       subtitle: 'Administration · Accès réservé',
-      children: ref.watch(adminAccountsProvider).when(
-        loading: () => const [LoadingView()],
-        error: (e, _) => [
-          SizedBox(
-            height: 240,
-            child: ErrorView(
-              e,
-              onRetry: () => ref.invalidate(adminAccountsProvider),
-            ),
-          ),
-        ],
-        data: (data) => [
-          Row(
-            children: [
-              _stat('Comptes actifs', data.active),
-              const SizedBox(width: 12),
-              _stat('Catégories communes', data.categories),
-            ],
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Comptes utilisateurs',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          if (data.accounts.isEmpty) const Text('Aucun compte utilisateur.'),
-          for (final account in data.accounts)
-            AdminTile(
-              icon: Icons.person_outline,
-              title: account.name,
-              subtitle: account.email,
-              trailing: Text(
-                account.isActive ? 'Actif' : 'Inactif',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: account.isActive ? ink : action,
+      children: ref
+          .watch(adminAccountsProvider)
+          .when(
+            loading: () => const [LoadingView()],
+            error: (e, _) => [
+              SizedBox(
+                height: 240,
+                child: ErrorView(
+                  e,
+                  onRetry: () => ref.invalidate(adminAccountsProvider),
                 ),
               ),
-              onTap: () => _toggle(context, ref, account),
-            ),
-          const SizedBox(height: 24),
-          OutlinedButton(
-            onPressed: () => context.go('/admin/categories'),
-            child: const Text('Gérer les catégories communes'),
+            ],
+            data: (data) => [
+              Row(
+                children: [
+                  _stat('Comptes actifs', data.active),
+                  const SizedBox(width: 12),
+                  _stat('Catégories communes', data.categories),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Comptes utilisateurs',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              if (data.accounts.isEmpty)
+                const Text('Aucun compte utilisateur.'),
+              for (final account in data.accounts)
+                AdminTile(
+                  icon: Icons.person_outline,
+                  title: account.name,
+                  subtitle: account.email,
+                  trailing: Text(
+                    account.isActive ? 'Actif' : 'Inactif',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: account.isActive ? ink : action,
+                    ),
+                  ),
+                  onTap: () => _toggle(context, ref, account),
+                ),
+              const SizedBox(height: 24),
+              OutlinedButton(
+                onPressed: () => context.go('/admin/categories'),
+                child: const Text('Gérer les catégories communes'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -90,10 +93,10 @@ class AdminAccountsPage extends ConsumerWidget {
   );
 
   Future<void> _toggle(
-      BuildContext context,
-      WidgetRef ref,
-      AdminAccount account,
-      ) async {
+    BuildContext context,
+    WidgetRef ref,
+    AdminAccount account,
+  ) async {
     final block = account.isActive;
     final verb = block ? 'Désactiver' : 'Réactiver';
     if (!await confirm(context, '$verb ${account.name} ?', verb)) return;

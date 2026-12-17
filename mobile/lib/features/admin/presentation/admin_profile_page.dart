@@ -16,16 +16,21 @@ class AdminProfilePage extends ConsumerWidget {
       index: 2,
       title: 'Mon profil',
       subtitle: 'Compte et préférences personnelles.',
-      children: ref.watch(profileProvider).when(
-        loading: () => const [LoadingView()],
-        error: (e, _) => [
-          SizedBox(
-            height: 240,
-            child: ErrorView(e, onRetry: () => ref.invalidate(profileProvider)),
+      children: ref
+          .watch(profileProvider)
+          .when(
+            loading: () => const [LoadingView()],
+            error: (e, _) => [
+              SizedBox(
+                height: 240,
+                child: ErrorView(
+                  e,
+                  onRetry: () => ref.invalidate(profileProvider),
+                ),
+              ),
+            ],
+            data: (user) => [_ProfileForm(key: ValueKey(user.id), user: user)],
           ),
-        ],
-        data: (user) => [_ProfileForm(key: ValueKey(user.id), user: user)],
-      ),
     );
   }
 }
