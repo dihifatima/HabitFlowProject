@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # Le label "application" vient de Micrometer (management.metrics.tags.application=habitflow-backend)
+  # Le label "namespace" est exigé par les dashboards Grafana importés.
+  - job_name: 'habitflow-backend'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['app:8080']
+        labels:
+          namespace: 'habitflow'
+
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

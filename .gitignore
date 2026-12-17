@@ -1,0 +1,46 @@
+# Secrets
+.env
+.env.*
+!.env.*.example
+!.env.example
+compose.local.yaml
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+.docker/
+secrets/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Build / artefacts
+target/
+build/
+dist/
+
+# Backups (dumps SQL = données réelles possibles)
+backup/
+
+# Logs
+*.log
+
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+.terraform/
+
+# OS
+.DS_Store
+Thumbs.db
