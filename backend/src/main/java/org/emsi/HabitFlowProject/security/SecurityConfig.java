@@ -61,6 +61,8 @@ public class SecurityConfig {
                                         ).permitAll()
                                         .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                                         .requestMatchers("/api/client/habits", "/api/client/habits/**",
+                                                "/api/client/goals", "/api/client/goals/**",
+                                                "/api/client/records", "/api/client/records/**",
                                                 "/api/client/categories", "/api/client/categories/**")
                                         .access((authentication, context) -> new AuthorizationDecision(
                                                 authentication.get().getPrincipal() instanceof Client client

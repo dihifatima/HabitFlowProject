@@ -15,6 +15,22 @@ import java.util.UUID;
 public interface HabitGoalRepo extends JpaRepository<HabitGoal, UUID> {
     Optional<HabitGoal> findByHabit_IdAndValidFrom(UUID habitId, LocalDate validFrom);
 
+    @Query("select goal.habit.id from HabitGoal goal where goal.id = :goalId and goal.habit.owner.id = :ownerId")
+    Optional<UUID> findOwnedHabitId(@Param("goalId") UUID goalId, @Param("ownerId") Long ownerId);
+
+    Optional<HabitGoal> findByIdAndHabit_Id(UUID goalId, UUID habitId);
+
+    List<HabitGoal> findByHabit_IdOrderByValidFromAsc(UUID habitId);
+
+    boolean existsByHabit_IdAndValidFromAfter(UUID habitId, LocalDate date);
+
+    @Query("""
+            select goal from HabitGoal goal
+            where goal.habit.id = :habitId and goal.validFrom <= :date
+                and (goal.validUntil is null or goal.validUntil > :date)
+            """)
+    Optional<HabitGoal> findApplicable(@Param("habitId") UUID habitId, @Param("date") LocalDate date);
+
     @Query("""
             select goal from HabitGoal goal join fetch goal.habit habit
             where habit.id in :habitIds and goal.validFrom = habit.startDate

@@ -30,10 +30,43 @@ public class HabitGoal {
 
     private LocalDate validUntil;
 
+    private UUID replacedGoalId;
+
+    private LocalDate replacedGoalValidUntil;
+
     public HabitGoal(Habit habit, BigDecimal target, LocalDate validFrom, LocalDate validUntil) {
         this.habit = habit;
         this.target = target;
         this.validFrom = validFrom;
         this.validUntil = validUntil;
+    }
+
+    public void closeAt(LocalDate date) {
+        if (!date.isAfter(validFrom) || (validUntil != null && date.isAfter(validUntil))) {
+            throw new IllegalArgumentException("La clôture doit respecter la période de la cible.");
+        }
+        validUntil = date;
+    }
+
+    public void updateTarget(BigDecimal target) {
+        this.target = target;
+    }
+
+    public void replaceAtStart(HabitGoal previous) {
+        replacedGoalId = previous.id;
+        replacedGoalValidUntil = previous.validUntil;
+        previous.closeAt(validFrom);
+    }
+
+    public void restorePreviousEnd(HabitGoal previous) {
+        if (!validFrom.equals(previous.validUntil)) {
+            throw new IllegalStateException("La période de la cible remplacée a changé.");
+        }
+        previous.validUntil = replacedGoalValidUntil;
+    }
+
+    public void forgetReplacement() {
+        replacedGoalId = null;
+        replacedGoalValidUntil = null;
     }
 }

@@ -21,71 +21,76 @@ class AdminCategoriesPage extends ConsumerWidget {
       index: 1,
       title: 'Catégories communes',
       subtitle: 'Référentiel partagé',
-      children: ref.watch(adminCategoriesProvider).when(
-        loading: () => const [LoadingView()],
-        error: (e, _) => [
-          SizedBox(
-            height: 240,
-            child: ErrorView(
-              e,
-              onRetry: () => ref.invalidate(adminCategoriesProvider),
-            ),
-          ),
-        ],
-        data: (categories) => [
-          for (final (i, category) in categories.indexed)
-            AdminTile(
-              icon: _icons[category.icon] ?? Icons.category_outlined,
-              title: category.name,
-              // Comme la maquette : chevron sur la première ligne.
-              trailing: i == 0
-                  ? const Icon(Icons.chevron_right, color: action)
-                  : null,
-              onTap: () => _options(context, ref, category),
-            ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => _edit(context, ref),
-            child: const Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(alignment: Alignment.centerLeft, child: Icon(Icons.add)),
-                Text('Ajouter une catégorie'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: mist,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Catégorie utilisée',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+      children: ref
+          .watch(adminCategoriesProvider)
+          .when(
+            loading: () => const [LoadingView()],
+            error: (e, _) => [
+              SizedBox(
+                height: 240,
+                child: ErrorView(
+                  e,
+                  onRetry: () => ref.invalidate(adminCategoriesProvider),
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Une catégorie liée à une habitude doit être conservée.',
-                  style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ],
+            data: (categories) => [
+              for (final (i, category) in categories.indexed)
+                AdminTile(
+                  icon: _icons[category.icon] ?? Icons.category_outlined,
+                  title: category.name,
+                  // Comme la maquette : chevron sur la première ligne.
+                  trailing: i == 0
+                      ? const Icon(Icons.chevron_right, color: action)
+                      : null,
+                  onTap: () => _options(context, ref, category),
                 ),
-              ],
-            ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => _edit(context, ref),
+                child: const Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Icon(Icons.add),
+                    ),
+                    Text('Ajouter une catégorie'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: mist,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Catégorie utilisée',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Une catégorie liée à une habitude doit être conservée.',
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   Future<void> _options(
-      BuildContext context,
-      WidgetRef ref,
-      AdminCategory category,
-      ) async {
+    BuildContext context,
+    WidgetRef ref,
+    AdminCategory category,
+  ) async {
     final rename = await showModalBottomSheet<bool>(
       context: context,
       builder: (sheet) => SafeArea(
@@ -114,7 +119,7 @@ class AdminCategoriesPage extends ConsumerWidget {
     if (!context.mounted) return;
     await runAdminAction(
       context,
-          () async {
+      () async {
         await ref.read(adminApiProvider).deleteCategory(category.id);
         if (context.mounted) ref.invalidate(adminCategoriesProvider);
       },
@@ -124,10 +129,10 @@ class AdminCategoriesPage extends ConsumerWidget {
   }
 
   Future<void> _edit(
-      BuildContext context,
-      WidgetRef ref, [
-        AdminCategory? current,
-      ]) async {
+    BuildContext context,
+    WidgetRef ref, [
+    AdminCategory? current,
+  ]) async {
     var name = current?.name ?? '';
     final result = await showDialog<String>(
       context: context,
@@ -155,10 +160,8 @@ class AdminCategoriesPage extends ConsumerWidget {
     if (result == null || result.isEmpty || !context.mounted) return;
     await runAdminAction(
       context,
-          () async {
-        await ref
-            .read(adminApiProvider)
-            .saveCategory(result, current: current);
+      () async {
+        await ref.read(adminApiProvider).saveCategory(result, current: current);
         if (context.mounted) ref.invalidate(adminCategoriesProvider);
       },
       success: 'Catégorie enregistrée.',

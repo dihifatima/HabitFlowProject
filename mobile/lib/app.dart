@@ -82,7 +82,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profil',
         builder: (_, _) =>
-        session.isAdmin ? const AdminProfilePage() : const ProfilePage(),
+            session.isAdmin ? const AdminProfilePage() : const ProfilePage(),
         routes: [
           GoRoute(path: 'modifier', builder: (_, _) => const EditProfilePage()),
           GoRoute(path: 'photo', builder: (_, _) => const EditPicturePage()),
@@ -97,7 +97,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (_, _) =>
-            const NotificationPreferencesPage(backTo: '/profil'),
+                const NotificationPreferencesPage(backTo: '/profil'),
           ),
         ],
       ),
@@ -128,7 +128,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (_, _) =>
-            const NotificationPreferencesPage(backTo: '/notifications'),
+                const NotificationPreferencesPage(backTo: '/notifications'),
           ),
         ],
       ),

@@ -25,11 +25,13 @@ public record HabitResponse(
         Goal initialGoal
 ) {
     public record Goal(UUID id, BigDecimal target, LocalDate validFrom, LocalDate validUntil) {
+        public static Goal from(HabitGoal goal) {
+            return new Goal(goal.getId(), goal.getTarget(), goal.getValidFrom(), goal.getValidUntil());
+        }
     }
 
     public static HabitResponse from(Habit habit, HabitGoal goal) {
-        Goal initialGoal = goal == null ? null
-                : new Goal(goal.getId(), goal.getTarget(), goal.getValidFrom(), goal.getValidUntil());
+        Goal initialGoal = goal == null ? null : Goal.from(goal);
         return new HabitResponse(habit.getId(), habit.getTitle(), habit.getDescription(),
                 VisibleCategoryResponse.from(habit.getCategory()), habit.getUnit(), habit.getFrequency(),
                 habit.getStartDate(), habit.getArchivedOn(), habit.getState(),
