@@ -7,7 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 
 /**
  * Anti brute-force progressif, par email.
@@ -47,7 +49,7 @@ public class BruteForceProtectionService {
                     // indéfiniment le blocage courant.
                     if (attempts == THRESHOLDS[i] || (i == THRESHOLDS.length - 1 && attempts > THRESHOLDS[i] && (attempts - THRESHOLDS[i]) % 3 == 0)) {
                         user.setAccountLocked(true);
-                        user.setLockedUntil(LocalDateTime.now().plus(DURATIONS[i]));
+                        user.setLockedUntil(ZonedDateTime.now(ZoneId.systemDefault()).plus(DURATIONS[i]).toLocalDateTime());
                         user.setLockLevel(i + 1);
                     }
                     break;
@@ -80,7 +82,7 @@ public class BruteForceProtectionService {
     public void autoUnlockIfExpired(User user) {
         if (user.isAccountLocked()
                 && user.getLockedUntil() != null
-                && user.getLockedUntil().isBefore(LocalDateTime.now())) {
+                && !user.getLockedUntil().atZone(ZoneId.systemDefault()).toInstant().isAfter(Instant.now())) {
             user.setAccountLocked(false);
             userRepository.save(user);
         }
