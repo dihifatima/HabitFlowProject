@@ -7,7 +7,8 @@
     import jakarta.persistence.*;
     import lombok.AllArgsConstructor;
     import lombok.Builder;
-    import lombok.Data;
+    import lombok.Getter;
+    import lombok.Setter;
     import lombok.NoArgsConstructor;
     import lombok.experimental.SuperBuilder;
     import org.springframework.data.annotation.CreatedDate;
@@ -24,7 +25,8 @@
 
 
     @Entity
-    @Data
+    @Getter
+    @Setter
     @AllArgsConstructor
     @NoArgsConstructor
     @SuperBuilder
@@ -137,4 +139,17 @@
          public String getFullName(){
             return firstname +" "+ lastname;
          }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            return other instanceof User entity && getId() != null && getId().equals(entity.getId());
+        }
+
+        @Override
+        public int hashCode() {
+            return User.class.hashCode();
+        }
     }
