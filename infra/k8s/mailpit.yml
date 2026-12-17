@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hf-mailpit
+  namespace: habitflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hf-mailpit
+  template:
+    metadata:
+      labels:
+        app: hf-mailpit
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.35.1
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: web
+              containerPort: 8025
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hf-mailpit
+  namespace: habitflow
+spec:
+  type: ClusterIP
+  selector:
+    app: hf-mailpit
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: 1025
