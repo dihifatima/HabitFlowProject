@@ -43,7 +43,7 @@ public class Role {
     @ManyToMany(mappedBy = "roles")
     private List<User> users;
     @Override
-    public final boolean equals(Object other) {
+    public boolean equals(Object other) {
         if (this == other) {
             return true;
         }
@@ -51,7 +51,7 @@ public class Role {
     }
 
     @Override
-    public final int hashCode() {
+    public int hashCode() {
         return Role.class.hashCode();
     }
 }

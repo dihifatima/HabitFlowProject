@@ -9,6 +9,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.emsi.HabitFlowProject.controller.dto.HabitCreateRequest;
 import org.emsi.HabitFlowProject.entity.Client;
+import org.emsi.HabitFlowProject.entity.Notification;
+import org.emsi.HabitFlowProject.entity.NotificationPushToken;
 import org.emsi.HabitFlowProject.enumeration.ClientStatus;
 import org.emsi.HabitFlowProject.enumeration.HabitFrequency;
 import org.emsi.HabitFlowProject.repo.ClientRepo;
@@ -16,12 +18,16 @@ import org.emsi.HabitFlowProject.role.Role;
 import org.emsi.HabitFlowProject.role.RoleRepository;
 import org.emsi.HabitFlowProject.security.JwtService;
 import org.emsi.HabitFlowProject.service.facade.HabitService;
+import org.emsi.HabitFlowProject.user.Token;
 import org.emsi.HabitFlowProject.user.UserRepository;
 import org.flywaydb.core.Flyway;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -74,6 +80,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -195,8 +202,32 @@ class HabitsPostgresTest {
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
         mvc.perform(post("/unmapped-write").header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerAccess))
                 .andExpect(status().isForbidden());
+        mvc.perform(post("/api/client/habits/{id}/future-write", 1)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerAccess))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/webhooks/github/test").contentType(APPLICATION_JSON))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/auth/google").contentType(APPLICATION_JSON).content("{\"idToken\":\"invalid\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"text/plain", "application/x-www-form-urlencoded", "multipart/form-data",
+            "application/*", "invalid"})
+    void rejectsNonJsonRequestsToPublicAuthentication(String contentType) throws Exception {
+        var request = post("/auth/login").content("{}");
+        if (contentType != null) {
+            request.header(HttpHeaders.CONTENT_TYPE, contentType);
+        }
+        mvc.perform(request).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"application/json;charset=UTF-8", "application/vnd.habitflow+json"})
+    void acceptsExplicitJsonCredentialsIndependentOfCsrfToken(String contentType) throws Exception {
+        mvc.perform(post("/auth/login").contentType(contentType).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.validationErrors").exists());
     }
 
     @Test
@@ -255,17 +286,71 @@ class HabitsPostgresTest {
 
     @Test
     @Transactional
+    void marksOnlyTheOwnersNotificationAsReadWithAnExplicitBearer() throws Exception {
+        Long id = insertNotification(owner);
+        var route = "/api/notifications/{id}/read";
+        mvc.perform(patch(route, id).cookie(new Cookie("access_token", ownerAccess)))
+                .andExpect(status().isUnauthorized());
+        send(patch(route, id), otherAccess, null).andExpect(status().isForbidden());
+        assertThat(database.queryForObject("select read from notification where id = ?", Boolean.class, id))
+                .isFalse();
+        send(patch(route, id), ownerAccess, null).andExpect(status().isOk());
+        entities.flush();
+        assertThat(database.queryForObject("select read from notification where id = ?", Boolean.class, id))
+                .isTrue();
+    }
+
+    @Test
+    @Transactional
     void persistedIdentityStaysStableAcrossProxiesAndProfileChanges() {
-        Long ownerId = owner.getId();
-        var accounts = new HashSet<>(List.of(owner));
+        var notification = entities.find(Notification.class, insertNotification(owner));
+        var push = NotificationPushToken.builder().client(owner).expoPushToken("test-push-token").build();
+        var role = Role.builder().name("PROXY_TEST").build();
+        var token = Token.builder().user(owner).token("test-activation-code").build();
+        entities.persist(push);
+        entities.persist(role);
+        entities.persist(token);
         entities.flush();
         entities.clear();
-        Client reference = entities.getReference(Client.class, ownerId);
+
+        Client reference = entities.getReference(Client.class, owner.getId());
+        assertIdentity(owner, reference, other, Client.builder().build(), Client.builder().build());
+        var accounts = new HashSet<>(List.of(owner));
         reference.setFirstname("Renamed");
         assertThat(accounts).contains(reference);
-        assertThat(owner).isEqualTo(reference);
-        assertThat(reference).isNotEqualTo(other);
-        assertThat(reference).isNotEqualTo(Client.builder().build());
+
+        assertIdentity(notification, entities.getReference(Notification.class, notification.getId()),
+                Notification.builder().id(notification.getId() + 1).build(), new Notification(), new Notification());
+        assertIdentity(push, entities.getReference(NotificationPushToken.class, push.getId()),
+                NotificationPushToken.builder().id(push.getId() + 1).build(),
+                new NotificationPushToken(), new NotificationPushToken());
+        assertIdentity(role, entities.getReference(Role.class, role.getId()),
+                Role.builder().id(role.getId() + 1).build(), new Role(), new Role());
+        assertIdentity(token, entities.getReference(Token.class, token.getId()),
+                Token.builder().id(token.getId() + 1).build(), new Token(), new Token());
+    }
+
+    private Long insertNotification(Client client) {
+        // V1 conserve le dépôt suivi obligatoire des notifications historiques.
+        Long trackedRepoId = database.queryForObject(
+                "insert into tracked_repository (client_id) values (?) returning id", Long.class, client.getId());
+        return database.queryForObject("""
+                insert into notification (client_id, tracked_repo_id, read) values (?, ?, false) returning id
+                """, Long.class, client.getId(), trackedRepoId);
+    }
+
+    private void assertIdentity(Object persisted, Object proxy, Object differentId,
+                                Object unsaved, Object anotherUnsaved) {
+        assertThat(Hibernate.isInitialized(proxy)).isFalse();
+        assertThat(persisted.equals(persisted)).isTrue();
+        assertThat(persisted.equals(proxy)).isTrue();
+        assertThat(proxy.equals(persisted)).isTrue();
+        assertThat(proxy.hashCode()).isEqualTo(persisted.hashCode());
+        assertThat(persisted.equals(differentId)).isFalse();
+        assertThat(persisted.equals(null)).isFalse();
+        assertThat(persisted.equals(new Object())).isFalse();
+        assertThat(unsaved.equals(anotherUnsaved)).isFalse();
+        assertThat(unsaved.equals(unsaved)).isTrue();
     }
 
     @Test

@@ -62,32 +62,66 @@ stages:
               docker info --format 'Engine={{.ServerVersion}} OS={{.OSType}}/{{.Architecture}} Storage={{.Driver}} Cgroup={{.CgroupVersion}}'
             displayName: 'Docker Engine Diagnostics'
 
-          # Compilation + tests unitaires + analyse SonarQube
+          # Compilation et tests du backend sur toutes les branches CI
           - script: |
               set -e
               chmod +x mvnw
-              gate=false
-              if [ "$BUILD_SOURCEBRANCH" = refs/heads/main ]; then
-                gate=true
-              fi
               ./mvnw clean verify
               if [ ! -s target/site/jacoco/jacoco.xml ]; then
                 echo "Rapport XML JaCoCo absent ou vide."
                 exit 1
               fi
               echo "##vso[task.setvariable variable=JacocoReportReady]true"
+            workingDirectory: backend
+            displayName: 'Build and Test Backend'
+
+          # SonarCloud Free analyse main et les PR vers main.
+          - script: |
+              set -euo pipefail
               sonar_context=()
-              if [ "$BUILD_REASON" != PullRequest ]; then
-                sonar_context+=("-Dsonar.branch.name=${BUILD_SOURCEBRANCH#refs/heads/}")
+              if [[ "${BUILD_REASON:-}" == PullRequest ]]; then
+                target="${SYSTEM_PULLREQUEST_TARGETBRANCH:-}"
+                target="${target#refs/heads/}"
+                if [[ -z "$target" ]]; then
+                  echo "Cible de PR absente du contexte Azure. Analyse Sonar annulée."
+                  exit 1
+                fi
+                if [[ "$target" != main ]]; then
+                  echo "SonarCloud Free : analyse ignorée pour les PR vers une branche autre que main."
+                  exit 0
+                fi
+                number="${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:-}"
+                if [[ "${BUILD_SOURCEBRANCH:-}" =~ ^refs/pull/([1-9][0-9]*)/merge$ ]]; then
+                  ref_number="${BASH_REMATCH[1]}"
+                  if [[ -n "$number" && "$number" != "$ref_number" ]]; then
+                    echo "Numéros de PR GitHub incohérents dans le contexte Azure."
+                    exit 1
+                  fi
+                  number="$ref_number"
+                fi
+                source="${SYSTEM_PULLREQUEST_SOURCEBRANCH:-}"
+                source="${source#refs/heads/}"
+                if [[ ! "$number" =~ ^[1-9][0-9]*$ || -z "$source" ]] || ! git check-ref-format "refs/heads/$source"; then
+                  echo "Contexte GitHub incomplet pour la PR vers main. Analyse Sonar annulée."
+                  exit 1
+                fi
+                sonar_context+=(
+                  "-Dsonar.pullrequest.key=$number"
+                  "-Dsonar.pullrequest.branch=$source"
+                  "-Dsonar.pullrequest.base=main"
+                )
+              elif [[ "${BUILD_SOURCEBRANCH:-}" != refs/heads/main ]]; then
+                echo "SonarCloud Free : analyse de branche ignorée hors de main."
+                exit 0
               fi
               ./mvnw org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                 -Dsonar.projectKey=dihifatima_HabitFlowProject \
                 -Dsonar.organization=dihifatima \
                 -Dsonar.host.url=https://sonarcloud.io \
                 "${sonar_context[@]}" \
-                -Dsonar.qualitygate.wait="$gate" -Dsonar.qualitygate.timeout=600
+                -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
             workingDirectory: backend
-            displayName: 'Build, Test and SonarQube Analysis'
+            displayName: 'SonarCloud Analysis (main and PRs to main)'
             env:
               SONAR_TOKEN: $(SONAR_TOKEN)
 

@@ -24,7 +24,7 @@ public class NotificationPushToken {
 
     private LocalDateTime registeredAt;
     @Override
-    public final boolean equals(Object other) {
+    public boolean equals(Object other) {
         if (this == other) {
             return true;
         }
@@ -32,7 +32,7 @@ public class NotificationPushToken {
     }
 
     @Override
-    public final int hashCode() {
+    public int hashCode() {
         return NotificationPushToken.class.hashCode();
     }
 }

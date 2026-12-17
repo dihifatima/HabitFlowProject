@@ -37,7 +37,7 @@ public class Token {
     // → Each token belongs to one user
     // → Creates "user_id" foreign key column in token table
     @Override
-    public final boolean equals(Object other) {
+    public boolean equals(Object other) {
         if (this == other) {
             return true;
         }
@@ -45,7 +45,7 @@ public class Token {
     }
 
     @Override
-    public final int hashCode() {
+    public int hashCode() {
         return Token.class.hashCode();
     }
 }
