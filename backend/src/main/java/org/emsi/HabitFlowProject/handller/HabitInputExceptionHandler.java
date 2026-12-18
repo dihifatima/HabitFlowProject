@@ -3,6 +3,9 @@ package org.emsi.HabitFlowProject.handller;
 import jakarta.validation.ValidationException;
 import org.emsi.HabitFlowProject.controller.facade.ClientCategoryController;
 import org.emsi.HabitFlowProject.controller.facade.HabitController;
+import org.emsi.HabitFlowProject.controller.facade.NotificationController;
+import org.emsi.HabitFlowProject.controller.facade.NotificationPreferenceController;
+import org.emsi.HabitFlowProject.controller.facade.ReminderController;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -15,8 +18,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.Set;
 
+
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = {HabitController.class, ClientCategoryController.class})
+// MODIFIÉ (US 6.6) : ajout de NotificationController et NotificationPreferenceController
+// -> une fréquence invalide (ex. "HOURLY") ou un id non numérique renvoie 400 au lieu de 500.
+@RestControllerAdvice(assignableTypes = {HabitController.class, ClientCategoryController.class,
+        ReminderController.class, NotificationController.class, NotificationPreferenceController.class})
 public class HabitInputExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)

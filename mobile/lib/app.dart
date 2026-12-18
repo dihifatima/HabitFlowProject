@@ -1,13 +1,17 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint; // CHANGÉ
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:habitflow/features/notifications/presentation/push_service.dart';
 
 import 'core/ui/account_ui.dart';
 import 'features/admin/presentation/admin_accounts_page.dart';
 import 'features/admin/presentation/admin_categories_page.dart';
 import 'features/admin/presentation/admin_profile_page.dart';
 import 'features/authentication/application/session_controller.dart';
+
 import 'features/authentication/presentation/auth_pages.dart';
 import 'features/categories/presentation/categories_page.dart';
 import 'features/habits/presentation/habit_detail_page.dart';
@@ -15,6 +19,9 @@ import 'features/habits/presentation/habit_form_page.dart';
 import 'features/habits/presentation/habits_page.dart';
 import 'features/notifications/presentation/notifications_pages.dart';
 import 'features/profile/presentation/profile_pages.dart';
+import 'features/reminders/presentation/habit_reminders_page.dart';
+import 'features/reminders/presentation/reminder_form_page.dart';
+import 'features/reminders/presentation/reminder_habit_picker_page.dart';
 
 final _routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionProvider.notifier);
@@ -37,6 +44,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       if (!session.isAdmin && path.startsWith('/admin')) return '/profil';
       if (!session.isClient &&
           (path.startsWith('/notifications') ||
+              path == '/rappels' ||
               path == '/habitudes' ||
               path.startsWith('/habitudes/') ||
               path == '/categories' ||
@@ -82,7 +90,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profil',
         builder: (_, _) =>
-        session.isAdmin ? const AdminProfilePage() : const ProfilePage(),
+            session.isAdmin ? const AdminProfilePage() : const ProfilePage(),
         routes: [
           GoRoute(path: 'modifier', builder: (_, _) => const EditProfilePage()),
           GoRoute(path: 'photo', builder: (_, _) => const EditPicturePage()),
@@ -97,7 +105,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (_, _) =>
-            const NotificationPreferencesPage(backTo: '/profil'),
+                const NotificationPreferencesPage(backTo: '/profil'),
           ),
         ],
       ),
@@ -116,9 +124,34 @@ final _routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, state) =>
                     HabitFormPage(habitId: state.pathParameters['habitId']!),
               ),
+              GoRoute(
+                path: 'rappels',
+                builder: (_, state) => HabitRemindersPage(
+                  habitId: state.pathParameters['habitId']!,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'nouveau',
+                    builder: (_, state) => ReminderFormPage(
+                      habitId: state.pathParameters['habitId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: ':reminderId/modifier',
+                    builder: (_, state) => ReminderFormPage(
+                      habitId: state.pathParameters['habitId']!,
+                      reminderId: state.pathParameters['reminderId'],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/rappels',
+        builder: (_, _) => const ReminderHabitPickerPage(),
       ),
       GoRoute(path: '/categories', builder: (_, _) => const CategoriesPage()),
       GoRoute(
@@ -128,7 +161,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (_, _) =>
-            const NotificationPreferencesPage(backTo: '/notifications'),
+                const NotificationPreferencesPage(backTo: '/notifications'),
           ),
         ],
       ),
@@ -141,6 +174,24 @@ final _routerProvider = Provider<GoRouter>((ref) {
       ),
     ),
   );
+
+  // CHANGÉ : clic sur une notification -> ouvre les rappels de l'habitude.
+  // Non fiable sur web, on ne l'active donc que sur mobile.
+  void open(RemoteMessage m) {
+    final habitId = m.data['habitId'];
+    if (habitId != null) router.go('/habitudes/$habitId/rappels');
+  }
+
+  if (!kIsWeb) {
+    final openedSub = FirebaseMessaging.onMessageOpenedApp.listen(open);
+    ref.onDispose(openedSub.cancel);
+    FirebaseMessaging.instance.getInitialMessage().then((m) {
+      if (m != null) open(m);
+    }).catchError((e) {
+      debugPrint('INITIAL MESSAGE ERROR: $e');
+    });
+  }
+
   ref.onDispose(router.dispose);
   return router;
 });
@@ -165,6 +216,18 @@ class HabitFlowApp extends ConsumerWidget {
         ),
       );
     }
+
+    // CHANGÉ : un seul listener (il y en avait deux) + l'erreur est affichée
+    ref.listen(clientSessionProvider, (previous, next) {
+      if (next != null) {
+        final push = ref.read(pushServiceProvider);
+        push.listenForeground();
+        push.register().catchError((e, st) {
+          debugPrint('PUSH REGISTER ERROR: $e\n$st');
+        });
+      }
+    });
+
     return MaterialApp.router(
       title: 'HabitFlow',
       theme: theme,
