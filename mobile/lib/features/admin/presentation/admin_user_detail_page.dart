@@ -17,19 +17,26 @@ class AdminUserDetailPage extends ConsumerWidget {
       backTo: '/admin/comptes',
       title: 'Détail du compte',
       subtitle: 'Informations, statut et rôles',
-      children: ref.watch(adminAccountProvider(id)).when(
-        loading: () => const [LoadingView()],
-        error: (e, _) => [
-          SizedBox(
-            height: 240,
-            child: ErrorView(e,
-                onRetry: () => ref.invalidate(adminAccountProvider(id))),
+      children: ref
+          .watch(adminAccountProvider(id))
+          .when(
+            loading: () => const [LoadingView()],
+            error: (e, _) => [
+              SizedBox(
+                height: 240,
+                child: ErrorView(
+                  e,
+                  onRetry: () => ref.invalidate(adminAccountProvider(id)),
+                ),
+              ),
+            ],
+            data: (a) => [
+              _Body(
+                key: ValueKey('${a.id}${a.status}${a.roles.join()}'),
+                account: a,
+              ),
+            ],
           ),
-        ],
-        data: (a) => [
-          _Body(key: ValueKey('${a.id}${a.status}${a.roles.join()}'), account: a),
-        ],
-      ),
     );
   }
 }
@@ -90,8 +97,10 @@ class _BodyState extends ConsumerState<_Body> {
     if (!mounted) return;
     await runAdminAction(
       context,
-          () async {
-        await ref.read(adminApiProvider).setBlocked(a.id, a.isActive, reason: reason);
+      () async {
+        await ref
+            .read(adminApiProvider)
+            .setBlocked(a.id, a.isActive, reason: reason);
         if (mounted) _refresh();
       },
       success: 'Statut mis à jour.',
@@ -115,13 +124,13 @@ class _BodyState extends ConsumerState<_Body> {
     if (!mounted) return;
     await runAdminAction(
       context,
-          () async {
+      () async {
         await ref.read(adminApiProvider).updateRoles(a.id, _roles.toList());
         if (mounted) _refresh();
       },
       success: 'Rôles mis à jour.',
       conflict:
-      'Modification impossible : un administrateur doit toujours rester, '
+          'Modification impossible : un administrateur doit toujours rester, '
           'et un compte archivé ne peut pas être modifié.',
     );
   }
@@ -130,11 +139,15 @@ class _BodyState extends ConsumerState<_Body> {
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Row(
       children: [
-        Expanded(child: Text(label, style: const TextStyle(color: muted))),
+        Expanded(
+          child: Text(label, style: const TextStyle(color: muted)),
+        ),
         Flexible(
-          child: Text(value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: ink)),
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w700, color: ink),
+          ),
         ),
       ],
     ),
@@ -143,9 +156,12 @@ class _BodyState extends ConsumerState<_Body> {
   @override
   Widget build(BuildContext context) {
     final a = widget.account;
-    final available = ref.watch(adminRolesProvider).valueOrNull
-        ?.map((r) => r.name)
-        .toList() ??
+    final available =
+        ref
+            .watch(adminRolesProvider)
+            .valueOrNull
+            ?.map((r) => r.name)
+            .toList() ??
         a.roles;
     final changed =
         _roles.length != a.roles.length || !_roles.containsAll(a.roles);
@@ -168,7 +184,10 @@ class _BodyState extends ConsumerState<_Body> {
                     backgroundColor: mist,
                     child: Text(
                       a.name.isEmpty ? '?' : a.name[0].toUpperCase(),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: ink),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: ink,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -176,11 +195,18 @@ class _BodyState extends ConsumerState<_Body> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(a.name,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 16, color: ink)),
-                        Text(a.email,
-                            style: const TextStyle(fontSize: 12, color: muted)),
+                        Text(
+                          a.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: ink,
+                          ),
+                        ),
+                        Text(
+                          a.email,
+                          style: const TextStyle(fontSize: 12, color: muted),
+                        ),
                       ],
                     ),
                   ),
@@ -192,13 +218,18 @@ class _BodyState extends ConsumerState<_Body> {
               _info('Inscrit le', formatDate(a.createdAt)),
               _info('Dernière activité', formatDate(a.lastActiveAt)),
               if (!a.isActive && !a.isArchived)
-                _info('Motif', (a.blockReason ?? '').isEmpty ? '—' : a.blockReason!),
+                _info(
+                  'Motif',
+                  (a.blockReason ?? '').isEmpty ? '—' : a.blockReason!,
+                ),
             ],
           ),
         ),
         const SizedBox(height: 20),
-        const Text('Rôles',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const Text(
+          'Rôles',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -213,20 +244,25 @@ class _BodyState extends ConsumerState<_Body> {
                 side: const BorderSide(color: line),
                 onSelected: a.isArchived
                     ? null
-                    : (on) => setState(() => on ? _roles.add(r) : _roles.remove(r)),
+                    : (on) =>
+                          setState(() => on ? _roles.add(r) : _roles.remove(r)),
               ),
           ],
         ),
         const SizedBox(height: 12),
         OutlinedButton(
-          onPressed: changed && _roles.isNotEmpty && !a.isArchived ? _saveRoles : null,
+          onPressed: changed && _roles.isNotEmpty && !a.isArchived
+              ? _saveRoles
+              : null,
           child: const Text('Enregistrer les rôles'),
         ),
         const SizedBox(height: 20),
         if (!a.isArchived)
           FilledButton(
             onPressed: _toggle,
-            child: Text(a.isActive ? 'Désactiver le compte' : 'Réactiver le compte'),
+            child: Text(
+              a.isActive ? 'Désactiver le compte' : 'Réactiver le compte',
+            ),
           ),
       ],
     );

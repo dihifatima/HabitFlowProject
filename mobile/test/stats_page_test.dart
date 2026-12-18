@@ -15,12 +15,34 @@ class _FakeApi extends Fake implements ProgressApi {
     'missed': 3,
     'totalRecords': 21,
     'bars': [
-      {'label': 'Lun', 'from': '2026-11-16', 'to': '2026-11-16', 'rate': 100, 'successful': 3, 'eligible': 3},
-      {'label': 'Mar', 'from': '2026-11-17', 'to': '2026-11-17', 'rate': null, 'successful': 0, 'eligible': 0},
+      {
+        'label': 'Lun',
+        'from': '2026-11-16',
+        'to': '2026-11-16',
+        'rate': 100,
+        'successful': 3,
+        'eligible': 3,
+      },
+      {
+        'label': 'Mar',
+        'from': '2026-11-17',
+        'to': '2026-11-17',
+        'rate': null,
+        'successful': 0,
+        'eligible': 0,
+      },
     ],
     'habits': [
-      {'id': '1', 'title': 'Boire de l’eau', 'unit': 'L', 'frequency': 'DAILY',
-        'target': 2, 'sum': 1.5, 'percent': 75, 'status': 'IN_PROGRESS'},
+      {
+        'id': '1',
+        'title': 'Boire de l’eau',
+        'unit': 'L',
+        'frequency': 'DAILY',
+        'target': 2,
+        'sum': 1.5,
+        'percent': 75,
+        'status': 'IN_PROGRESS',
+      },
     ],
     'streaks': [],
     'bestCurrent': null,
@@ -29,16 +51,20 @@ class _FakeApi extends Fake implements ProgressApi {
 }
 
 void main() {
-  testWidgets('shows the rate, the progress bar and a dash for empty bars', (tester) async {
+  testWidgets('shows the rate, the progress bar and a dash for empty bars', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(412, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [progressApiProvider.overrideWithValue(_FakeApi())],
-      child: const MaterialApp(home: StatsPage()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [progressApiProvider.overrideWithValue(_FakeApi())],
+        child: const MaterialApp(home: StatsPage()),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('80 %'), findsOneWidget);

@@ -6,12 +6,12 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/ui/account_ui.dart';
 import '../../authentication/application/session_controller.dart';
 
-const ink = Color(0xFF152C36);
-const action = Color(0xFF153C4C);
-const mist = Color(0xFFE6EFF1);
-const background = Color(0xFFF2F6F6);
-const line = Color(0xFFDCE6E8);
-const muted = Color(0xFF5F7178);
+const ink = Color(0xFF1E293B);
+const action = Color(0xFF254E91);
+const mist = Color(0xFFE6EDF8);
+const background = Color(0xFFF8FAFC);
+const line = Color(0xFFDCE3ED);
+const muted = Color(0xFF64748B);
 
 Future<bool> confirm(BuildContext context, String title, String yes) async =>
     await showDialog<bool>(
@@ -30,14 +30,14 @@ Future<bool> confirm(BuildContext context, String title, String yes) async =>
         ],
       ),
     ) ??
-        false;
+    false;
 
 Future<void> runAdminAction(
-    BuildContext context,
-    Future<void> Function() run, {
-      required String success,
-      String? conflict,
-    }) async {
+  BuildContext context,
+  Future<void> Function() run, {
+  required String success,
+  String? conflict,
+}) async {
   try {
     await run();
     if (context.mounted) showConfirmation(context, success);
@@ -74,10 +74,7 @@ class AdminScaffold extends ConsumerWidget {
     final base = Theme.of(context);
     return Theme(
       data: base.copyWith(
-        colorScheme: base.colorScheme.copyWith(
-          primary: action,
-          onSurface: ink,
-        ),
+        colorScheme: base.colorScheme.copyWith(primary: action, onSurface: ink),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: action,
@@ -106,7 +103,7 @@ class AdminScaffold extends ConsumerWidget {
                 alignment: Alignment.centerLeft,
                 child: IconButton(
                   tooltip: 'Retour',
-                  onPressed: () => context.go('/admin/comptes'),
+                  onPressed: () => context.go(backTo),
                   icon: const Icon(Icons.chevron_left, color: ink),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white,
@@ -198,14 +195,30 @@ class _AdminNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              item(0, Icons.dashboard_outlined, 'Tableau',
-                      () => context.go('/admin/tableau')),
-              item(1, Icons.people_outline, 'Comptes',
-                      () => context.go('/admin/comptes')),
-              item(2, Icons.format_list_bulleted, 'Référentiel',
-                      () => context.go('/admin/categories')),
-              item(3, Icons.account_circle_outlined, 'Profil',
-                      () => context.go('/profil')),
+              item(
+                0,
+                Icons.dashboard_outlined,
+                'Tableau',
+                () => context.go('/admin/tableau'),
+              ),
+              item(
+                1,
+                Icons.people_outline,
+                'Comptes',
+                () => context.go('/admin/comptes'),
+              ),
+              item(
+                2,
+                Icons.format_list_bulleted,
+                'Référentiel',
+                () => context.go('/admin/categories'),
+              ),
+              item(
+                3,
+                Icons.account_circle_outlined,
+                'Profil',
+                () => context.go('/profil'),
+              ),
               item(4, Icons.chevron_left, 'Quitter', onQuit),
             ],
           ),

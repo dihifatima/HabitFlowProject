@@ -29,56 +29,84 @@ class AdminDashboardPage extends ConsumerWidget {
       index: 0,
       title: 'Tableau de bord',
       subtitle: 'Vue d’ensemble de la plateforme',
-      children: ref.watch(adminStatsProvider).when(
-        loading: () => const [LoadingView()],
-        error: (e, _) => [
-          SizedBox(
-            height: 240,
-            child: ErrorView(e, onRetry: () => ref.invalidate(adminStatsProvider)),
+      children: ref
+          .watch(adminStatsProvider)
+          .when(
+            loading: () => const [LoadingView()],
+            error: (e, _) => [
+              SizedBox(
+                height: 240,
+                child: ErrorView(
+                  e,
+                  onRetry: () => ref.invalidate(adminStatsProvider),
+                ),
+              ),
+            ],
+            data: (s) {
+              final share = s.totalUsers == 0
+                  ? 0
+                  : (100 * s.activeUsers / s.totalUsers).round();
+              return [
+                _Hero(s),
+                const SizedBox(height: 16),
+                _pair(
+                  _Tile(
+                    Icons.verified_user_outlined,
+                    'Comptes actifs',
+                    s.activeUsers,
+                    chip: '$share %',
+                  ),
+                  _Tile(
+                    Icons.person_off_outlined,
+                    'Comptes désactivés',
+                    s.inactiveUsers,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _pair(
+                  _Tile(
+                    Icons.trending_up,
+                    'Inscriptions · 7 jours',
+                    s.newLast7Days,
+                  ),
+                  _Tile(
+                    Icons.calendar_month_outlined,
+                    'Inscriptions · 30 jours',
+                    s.newLast30Days,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Wide(
+                  Icons.category_outlined,
+                  'Catégories communes',
+                  s.commonCategories,
+                ),
+                const SizedBox(height: 24),
+                const _Section('Répartition des comptes'),
+                _Distribution(active: s.activeUsers, inactive: s.inactiveUsers),
+                const SizedBox(height: 24),
+                const _Section('Inscriptions des 7 derniers jours'),
+                _Chart(s.daily),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: () => ref.invalidate(adminStatsProvider),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Actualiser'),
+                ),
+              ];
+            },
           ),
-        ],
-        data: (s) {
-          final share = s.totalUsers == 0
-              ? 0
-              : (100 * s.activeUsers / s.totalUsers).round();
-          return [
-            _Hero(s),
-            const SizedBox(height: 16),
-            _pair(
-              _Tile(Icons.verified_user_outlined, 'Comptes actifs', s.activeUsers,
-                  chip: '$share %'),
-              _Tile(Icons.person_off_outlined, 'Comptes désactivés', s.inactiveUsers),
-            ),
-            const SizedBox(height: 12),
-            _pair(
-              _Tile(Icons.trending_up, 'Inscriptions · 7 jours', s.newLast7Days),
-              _Tile(Icons.calendar_month_outlined, 'Inscriptions · 30 jours',
-                  s.newLast30Days),
-            ),
-            const SizedBox(height: 12),
-            _Wide(Icons.category_outlined, 'Catégories communes', s.commonCategories),
-            const SizedBox(height: 24),
-            const _Section('Répartition des comptes'),
-            _Distribution(active: s.activeUsers, inactive: s.inactiveUsers),
-            const SizedBox(height: 24),
-            const _Section('Inscriptions des 7 derniers jours'),
-            _Chart(s.daily),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: () => ref.invalidate(adminStatsProvider),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Actualiser'),
-            ),
-          ];
-        },
-      ),
     );
   }
 
   Widget _pair(Widget a, Widget b) => IntrinsicHeight(
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)],
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 12),
+        Expanded(child: b),
+      ],
     ),
   );
 }
@@ -91,8 +119,14 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Text(text,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        color: ink,
+      ),
+    ),
   );
 }
 
@@ -138,22 +172,32 @@ class _Hero extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('COMPTES UTILISATEURS',
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1.3,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white.withValues(alpha: .7),
-                        )),
+                    Text(
+                      'COMPTES UTILISATEURS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: .7),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     _Count(
                       s.totalUsers,
                       const TextStyle(
-                          fontSize: 56, fontFamily: 'serif', color: Colors.white, height: 1.05),
+                        fontSize: 56,
+                        fontFamily: 'serif',
+                        color: Colors.white,
+                        height: 1.05,
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    Text('${s.activeUsers} actifs · ${s.inactiveUsers} désactivés',
-                        style: TextStyle(color: Colors.white.withValues(alpha: .8))),
+                    Text(
+                      '${s.activeUsers} actifs · ${s.inactiveUsers} désactivés',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .8),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -168,9 +212,14 @@ class _Hero extends StatelessWidget {
                   child: CustomPaint(
                     painter: _RingPainter(t),
                     child: Center(
-                      child: Text('${(t * 100).round()} %',
-                          style: const TextStyle(
-                              fontSize: 22, fontFamily: 'serif', color: Colors.white)),
+                      child: Text(
+                        '${(t * 100).round()} %',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontFamily: 'serif',
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -194,7 +243,10 @@ class _WavePainter extends CustomPainter {
       final base = size.height * (.15 + .14 * i);
       final path = Path()..moveTo(0, base);
       for (double x = 0; x <= size.width; x += 4) {
-        path.lineTo(x, base + 10 * math.sin(x / size.width * 2 * math.pi * 1.3 + i * .7));
+        path.lineTo(
+          x,
+          base + 10 * math.sin(x / size.width * 2 * math.pi * 1.3 + i * .7),
+        );
       }
       canvas.drawPath(path, paint);
     }
@@ -256,14 +308,22 @@ class _Tile extends StatelessWidget {
                   color: _sage,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(chip!,
-                    style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w700, color: _sageInk)),
+                child: Text(
+                  chip!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _sageInk,
+                  ),
+                ),
               ),
           ],
         ),
         const SizedBox(height: 14),
-        _Count(value, const TextStyle(fontSize: 34, fontFamily: 'serif', color: ink)),
+        _Count(
+          value,
+          const TextStyle(fontSize: 34, fontFamily: 'serif', color: ink),
+        ),
         const SizedBox(height: 2),
         Text(label, style: const TextStyle(fontSize: 12, color: muted)),
       ],
@@ -287,10 +347,15 @@ class _Wide extends StatelessWidget {
         _IconBox(icon),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(label,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: ink)),
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w700, color: ink),
+          ),
         ),
-        _Count(value, const TextStyle(fontSize: 28, fontFamily: 'serif', color: ink)),
+        _Count(
+          value,
+          const TextStyle(fontSize: 28, fontFamily: 'serif', color: ink),
+        ),
       ],
     ),
   );
@@ -305,7 +370,10 @@ class _IconBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 38,
     height: 38,
-    decoration: BoxDecoration(color: mist, borderRadius: BorderRadius.circular(12)),
+    decoration: BoxDecoration(
+      color: mist,
+      borderRadius: BorderRadius.circular(12),
+    ),
     child: Icon(icon, size: 20, color: action),
   );
 }
@@ -391,9 +459,14 @@ class _Chart extends StatelessWidget {
                 color: _sage,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text('Total · $total',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w700, color: _sageInk)),
+              child: Text(
+                'Total · $total',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _sageInk,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -407,7 +480,8 @@ class _Chart extends StatelessWidget {
                     for (final (i, d) in days.indexed)
                       Expanded(
                         child: Semantics(
-                          label: '${formatDate(d.date)} : ${d.count} inscription(s)',
+                          label:
+                              '${formatDate(d.date)} : ${d.count} inscription(s)',
                           child: ExcludeSemantics(
                             child: _Bar(
                               value: d.count,
@@ -428,8 +502,10 @@ class _Chart extends StatelessWidget {
               for (final d in days)
                 Expanded(
                   child: Center(
-                    child: Text(letters[d.date.weekday - 1],
-                        style: const TextStyle(fontSize: 11, color: muted)),
+                    child: Text(
+                      letters[d.date.weekday - 1],
+                      style: const TextStyle(fontSize: 11, color: muted),
+                    ),
                   ),
                 ),
             ],
@@ -441,7 +517,11 @@ class _Chart extends StatelessWidget {
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.value, required this.fraction, required this.highlight});
+  const _Bar({
+    required this.value,
+    required this.fraction,
+    required this.highlight,
+  });
 
   final int value;
   final double fraction;
@@ -465,14 +545,22 @@ class _Bar extends StatelessWidget {
                 color: ink,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text('$value',
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              child: Text(
+                '$value',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             )
           else
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('$value', style: const TextStyle(fontSize: 11, color: muted)),
+              child: Text(
+                '$value',
+                style: const TextStyle(fontSize: 11, color: muted),
+              ),
             ),
           Container(
             height: 6 + 84 * t,
@@ -503,7 +591,11 @@ class _GridPainter extends CustomPainter {
     for (final f in [0.0, .5, 1.0]) {
       final y = (size.height - 1) * (1 - f);
       for (double x = 0; x < size.width; x += 8) {
-        canvas.drawLine(Offset(x, y), Offset(math.min(x + 4, size.width), y), paint);
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + 4, size.width), y),
+          paint,
+        );
       }
     }
   }

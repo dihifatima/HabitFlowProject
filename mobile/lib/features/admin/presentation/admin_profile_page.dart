@@ -13,19 +13,24 @@ class AdminProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AdminScaffold(
-      index: 2,
+      index: 3,
       title: 'Mon profil',
       subtitle: 'Compte et préférences personnelles.',
-      children: ref.watch(profileProvider).when(
-        loading: () => const [LoadingView()],
-        error: (e, _) => [
-          SizedBox(
-            height: 240,
-            child: ErrorView(e, onRetry: () => ref.invalidate(profileProvider)),
+      children: ref
+          .watch(profileProvider)
+          .when(
+            loading: () => const [LoadingView()],
+            error: (e, _) => [
+              SizedBox(
+                height: 240,
+                child: ErrorView(
+                  e,
+                  onRetry: () => ref.invalidate(profileProvider),
+                ),
+              ),
+            ],
+            data: (user) => [_ProfileForm(key: ValueKey(user.id), user: user)],
           ),
-        ],
-        data: (user) => [_ProfileForm(key: ValueKey(user.id), user: user)],
-      ),
     );
   }
 }

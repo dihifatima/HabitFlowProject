@@ -3,29 +3,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/authenticated_api.dart';
 
 final adminApiProvider = Provider(
-      (ref) => AdminApi(ref.watch(authenticatedApiProvider)),
+  (ref) => AdminApi(ref.watch(authenticatedApiProvider)),
 );
 
 final adminSearchProvider = StateProvider.autoDispose<String>((_) => '');
-final adminStatusFilterProvider = StateProvider.autoDispose<String?>((_) => null);
+final adminStatusFilterProvider = StateProvider.autoDispose<String?>(
+  (_) => null,
+);
 
 final adminAccountsProvider = FutureProvider.autoDispose(
-      (ref) => ref.watch(adminApiProvider).clients(
-    search: ref.watch(adminSearchProvider),
-    status: ref.watch(adminStatusFilterProvider),
-  ),
+  (ref) => ref
+      .watch(adminApiProvider)
+      .clients(
+        search: ref.watch(adminSearchProvider),
+        status: ref.watch(adminStatusFilterProvider),
+      ),
 );
-final adminAccountProvider = FutureProvider.autoDispose.family<AdminAccount, int>(
+final adminAccountProvider = FutureProvider.autoDispose
+    .family<AdminAccount, int>(
       (ref, id) => ref.watch(adminApiProvider).account(id),
-);
+    );
 final adminCategoriesProvider = FutureProvider.autoDispose(
-      (ref) => ref.watch(adminApiProvider).categories(),
+  (ref) => ref.watch(adminApiProvider).categories(),
 );
 final adminStatsProvider = FutureProvider.autoDispose(
-      (ref) => ref.watch(adminApiProvider).stats(),
+  (ref) => ref.watch(adminApiProvider).stats(),
 );
 final adminRolesProvider = FutureProvider.autoDispose(
-      (ref) => ref.watch(adminApiProvider).roles(),
+  (ref) => ref.watch(adminApiProvider).roles(),
 );
 
 String formatDate(DateTime? d) => d == null
@@ -34,15 +39,15 @@ String formatDate(DateTime? d) => d == null
 
 class AdminAccount {
   AdminAccount.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as int,
-        name = '${json['firstname'] ?? ''} ${json['lastname'] ?? ''}'.trim(),
-        email = json['email'] as String,
-        status = json['status'] as String,
-        enabled = json['enabled'] as bool? ?? false,
-        roles = (json['roles'] as List? ?? const []).cast<String>(),
-        createdAt = DateTime.tryParse('${json['createdAt']}'),
-        lastActiveAt = DateTime.tryParse('${json['lastActiveAt']}'),
-        blockReason = json['blockReason'] as String?;
+    : id = json['id'] as int,
+      name = '${json['firstname'] ?? ''} ${json['lastname'] ?? ''}'.trim(),
+      email = json['email'] as String,
+      status = json['status'] as String,
+      enabled = json['enabled'] as bool? ?? false,
+      roles = (json['roles'] as List? ?? const []).cast<String>(),
+      createdAt = DateTime.tryParse('${json['createdAt']}'),
+      lastActiveAt = DateTime.tryParse('${json['lastActiveAt']}'),
+      blockReason = json['blockReason'] as String?;
 
   final int id;
   final String name;
@@ -62,9 +67,9 @@ class AdminAccount {
 
 class AdminCategory {
   AdminCategory.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as int,
-        name = json['name'] as String,
-        icon = json['icon'] as String?;
+    : id = json['id'] as int,
+      name = json['name'] as String,
+      icon = json['icon'] as String?;
 
   final int id;
   final String name;
@@ -73,8 +78,8 @@ class AdminCategory {
 
 class DailyCount {
   DailyCount(Map<String, dynamic> json)
-      : date = DateTime.parse(json['date'] as String),
-        count = json['count'] as int;
+    : date = DateTime.parse(json['date'] as String),
+      count = json['count'] as int;
 
   final DateTime date;
   final int count;
@@ -82,15 +87,15 @@ class DailyCount {
 
 class AdminStats {
   AdminStats.fromJson(Map<String, dynamic> json)
-      : totalUsers = json['totalUsers'] as int,
-        activeUsers = json['activeUsers'] as int,
-        inactiveUsers = json['inactiveUsers'] as int,
-        newLast7Days = json['newLast7Days'] as int,
-        newLast30Days = json['newLast30Days'] as int,
-        commonCategories = json['commonCategories'] as int,
-        daily = (json['registrationsLast7Days'] as List)
-            .map((e) => DailyCount(e as Map<String, dynamic>))
-            .toList();
+    : totalUsers = json['totalUsers'] as int,
+      activeUsers = json['activeUsers'] as int,
+      inactiveUsers = json['inactiveUsers'] as int,
+      newLast7Days = json['newLast7Days'] as int,
+      newLast30Days = json['newLast30Days'] as int,
+      commonCategories = json['commonCategories'] as int,
+      daily = (json['registrationsLast7Days'] as List)
+          .map((e) => DailyCount(e as Map<String, dynamic>))
+          .toList();
 
   final int totalUsers, activeUsers, inactiveUsers;
   final int newLast7Days, newLast30Days, commonCategories;
@@ -99,10 +104,10 @@ class AdminStats {
 
 class RoleInfo {
   RoleInfo.fromJson(Map<String, dynamic> json)
-      : name = json['name'] as String,
-        description = json['description'] as String? ?? '',
-        permissions = (json['permissions'] as List).cast<String>(),
-        userCount = json['userCount'] as int;
+    : name = json['name'] as String,
+      description = json['description'] as String? ?? '',
+      permissions = (json['permissions'] as List).cast<String>(),
+      userCount = json['userCount'] as int;
 
   final String name, description;
   final List<String> permissions;

@@ -1,101 +1,93 @@
-package org.emsi.HabitFlowProject.controller.facade;
+package org.emsi.HabitFlowProject.facade;
 
+import org.emsi.HabitFlowProject.controller.dto.NotificationResponse;
+import org.emsi.HabitFlowProject.controller.dto.PushTokenRequest;
+import org.emsi.HabitFlowProject.controller.facade.NotificationController;
 import org.emsi.HabitFlowProject.entity.Client;
-import org.emsi.HabitFlowProject.entity.Notification;
-import org.emsi.HabitFlowProject.repo.NotificationRepo;
+import org.emsi.HabitFlowProject.service.facade.NotificationInboxService;
 import org.emsi.HabitFlowProject.testutil.TestData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class NotificationControllerTest {
 
     @Mock
-    private NotificationRepo notificationRepo;
+    private NotificationInboxService notificationInboxService;
 
     private NotificationController controller;
     private Client owner;
-    private Authentication auth;
 
     @BeforeEach
     void setUp() {
-        controller = new NotificationController(notificationRepo);
+        controller = new NotificationController(notificationInboxService);
         owner = TestData.client(1L, "owner@emsi.ma");
-        auth = mock(Authentication.class);
-        when(auth.getPrincipal()).thenReturn(owner);
     }
 
     @Test
-    void getNotification_returnsOnlyTheCallersNotifications() {
-        List<Notification> mine = List.of(Notification.builder().id(1L).client(owner).build());
-        when(notificationRepo.findByClient_IdOrderByCreatedAtDesc(1L)).thenReturn(mine);
+    void getNotifications_delegatesToService() {
+        List<NotificationResponse> expected = List.of(new NotificationResponse(
+                1L, "Rappel", "Body", UUID.randomUUID(), UUID.randomUUID(), false, LocalDateTime.now()));
+        when(notificationInboxService.getNotifications(owner)).thenReturn(expected);
 
-        ResponseEntity<List<Notification>> response = controller.getNotification(auth);
+        ResponseEntity<List<NotificationResponse>> response = controller.getNotifications(owner);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).isEqualTo(mine);
+        assertThat(response.getBody()).isEqualTo(expected);
     }
 
     @Test
-    void getUnreadCountNotification_returnsUnreadOnes() {
-        List<Notification> unread = List.of(Notification.builder().id(2L).client(owner).read(false).build());
-        when(notificationRepo.findByClient_IdAndReadFalseOrderByCreatedAtDesc(1L)).thenReturn(unread);
+    void getUnreadNotifications_delegatesToService() {
+        List<NotificationResponse> expected = List.of(new NotificationResponse(
+                2L, "Rappel", "Body", UUID.randomUUID(), UUID.randomUUID(), false, LocalDateTime.now()));
+        when(notificationInboxService.getUnreadNotifications(owner)).thenReturn(expected);
 
-        ResponseEntity<List<Notification>> response = controller.getUnreadCountNotification(auth);
-
-        assertThat(response.getBody()).isEqualTo(unread);
-    }
-
-    @Test
-    void markAsRead_ownNotification_setsReadAndSaves() {
-        Notification notification = Notification.builder().id(5L).client(owner).build();
-        when(notificationRepo.findById(5L)).thenReturn(Optional.of(notification));
-
-        ResponseEntity<String> response = controller.markAsRead(5L, auth);
+        ResponseEntity<List<NotificationResponse>> response = controller.getUnreadNotifications(owner);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(notification.isRead()).isTrue();
-        verify(notificationRepo).save(notification);
+        assertThat(response.getBody()).isEqualTo(expected);
     }
 
     @Test
-    void markAsRead_unknownNotification_returns404() {
-        when(notificationRepo.findById(99L)).thenReturn(Optional.empty());
+    void markAsRead_delegatesToService() {
+        ResponseEntity<String> response = controller.markAsRead(5L, owner);
 
-        ResponseEntity<String> response = controller.markAsRead(99L, auth);
-
-        assertThat(response.getStatusCode().value()).isEqualTo(404);
-        verify(notificationRepo, never()).save(any(Notification.class));
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        verify(notificationInboxService).markAsRead(5L, owner);
     }
 
     @Test
-    void markAsRead_notificationOfSomeoneElse_returns403AndStaysUnread() {
-        Client stranger = TestData.client(2L, "stranger@emsi.ma");
-        Notification notification = Notification.builder().id(6L).client(stranger).build();
-        when(notificationRepo.findById(6L)).thenReturn(Optional.of(notification));
+    void registerToken_delegatesToService() {
+        controller.registerToken(owner, new PushTokenRequest("fcm-token"));
 
-        ResponseEntity<String> response = controller.markAsRead(6L, auth);
+        verify(notificationInboxService).registerToken(owner, "fcm-token");
+    }
 
-        assertThat(response.getStatusCode().value()).isEqualTo(403);
-        assertThat(notification.isRead()).isFalse();
-        verify(notificationRepo, never()).save(any(Notification.class));
+    @Test
+    void unregisterToken_delegatesToService() {
+        controller.unregisterToken(owner, new PushTokenRequest("fcm-token"));
+
+        verify(notificationInboxService).unregisterToken(owner, "fcm-token");
+    }
+
+    @Test
+    void preAuthorize_requiresClientAuthority() {
+        PreAuthorize annotation = NotificationController.class.getAnnotation(PreAuthorize.class);
+
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.value()).isEqualTo("hasAuthority('CLIENT')");
     }
 }

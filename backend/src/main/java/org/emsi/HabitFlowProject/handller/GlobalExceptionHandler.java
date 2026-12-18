@@ -3,7 +3,6 @@ package org.emsi.HabitFlowProject.handller;
 import org.emsi.HabitFlowProject.exception.*;
 import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
-import org.emsi.HabitFlowProject.exception.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -13,8 +12,11 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -32,12 +34,6 @@ public class GlobalExceptionHandler {
                         .businessErrorDescription(BusinessErrorCodes.Account_LOCKED.getDescription())
                         .error(exp.getMessage())
                         .build());
-    }
-
-    @ExceptionHandler(RoleAssignmentException.class)
-    public ResponseEntity<Map<String, Object>> handleRoleAssignment(RoleAssignmentException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", "INVALID_ROLE_ASSIGNMENT", "message", ex.getMessage()));
     }
 
     @ExceptionHandler(DisabledException.class)
@@ -185,8 +181,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleException(AccountLockedException exp) {
         Long retryAfterSeconds = null;
         if (exp.getLockedUntil() != null) {
-            retryAfterSeconds = Math.max(0,
-                    java.time.Duration.between(LocalDateTime.now(), exp.getLockedUntil()).getSeconds());
+            // locked_until is a local timestamp in the server zone.
+            Instant deadline = exp.getLockedUntil().atZone(ZoneId.systemDefault()).toInstant();
+            Duration remaining = Duration.between(Instant.now(), deadline);
+            retryAfterSeconds = remaining.isNegative() ? 0
+                    : remaining.getSeconds() + (remaining.getNano() == 0 ? 0 : 1);
         }
 
         return ResponseEntity
@@ -198,6 +197,12 @@ public class GlobalExceptionHandler {
                         .lockedUntil(exp.getLockedUntil())
                         .retryAfterSeconds(retryAfterSeconds)
                         .build());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).headers(ex.getHeaders())
+                .body(Map.of("message", ex.getBody().getDetail()));
     }
 
     // Handler générique : doit rester le dernier "catch-all".
@@ -258,6 +263,23 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleCategoryInUse(CategoryInUseException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "CATEGORY_IN_USE", "message", ex.getMessage()));
+    }
+    @ExceptionHandler(RoleAssignmentException.class)
+    public ResponseEntity<Map<String, Object>> handleRoleAssignment(RoleAssignmentException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "INVALID_ROLE_ASSIGNMENT", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ReminderNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleReminderNotFound(ReminderNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", "REMINDER_NOT_FOUND", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ReminderConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleReminderConflict(ReminderConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "REMINDER_CONFLICT", "message", ex.getMessage()));
     }
 
 }

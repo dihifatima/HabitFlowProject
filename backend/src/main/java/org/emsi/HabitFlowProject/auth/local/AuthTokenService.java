@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 
@@ -42,7 +43,7 @@ public class AuthTokenService {
         String accessToken = jwtService.generateAccessToken(claims, user);
         String refreshToken = jwtService.generateRefreshToken(user);
 
-        LocalDateTime expiresAt = LocalDateTime.now()
+        LocalDateTime expiresAt = LocalDateTime.now(ZoneId.systemDefault())
                 .plus(Duration.ofMillis(jwtService.getRefreshTokenExpirationMillis()));
 
         refreshTokenRepository.save(
@@ -64,7 +65,7 @@ public class AuthTokenService {
                 .build();
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = TokenAlreadyUsedException.class)
     public AuthenticationResponse refresh(RefreshTokenRequest request) {
         String rawToken = request.refreshToken();
 
@@ -85,7 +86,7 @@ public class AuthTokenService {
             throw new TokenAlreadyUsedException("This refresh token has already been used or revoked");
         }
 
-        if (storedToken.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (storedToken.getExpiresAt().isBefore(LocalDateTime.now(ZoneId.systemDefault()))) {
             throw new TokenExpiredException("Refresh token has expired, please log in again");
         }
 

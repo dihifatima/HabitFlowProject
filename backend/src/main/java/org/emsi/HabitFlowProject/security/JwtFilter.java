@@ -1,4 +1,3 @@
-
 package org.emsi.HabitFlowProject.security;
 
 import io.jsonwebtoken.JwtException;
@@ -12,6 +11,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -32,14 +32,12 @@ public class JwtFilter extends OncePerRequestFilter {
             @NotNull FilterChain filterChain
     ) throws ServletException, IOException {
 
-        // Ignorer les endpoints d'authentification
-        if (request.getServletPath().startsWith("/api/v1/auth")) {
+        if (request.getServletPath().startsWith("/api/v1/auth/")) {
             filterChain.doFilter(request, response);
             return;
         }
 
         final String authHeader = request.getHeader("Authorization");
-
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
@@ -48,40 +46,29 @@ public class JwtFilter extends OncePerRequestFilter {
         final String jwt = authHeader.substring(7);
 
         try {
-            final String userEmail = jwtService.extractUsername(jwt);
-
-            if (userEmail != null &&
-                    SecurityContextHolder.getContext().getAuthentication() == null) {
-
-                // Charger les informations de l'utilisateur
-                UserDetails userDetails =
-                        userDetailsService.loadUserByUsername(userEmail);
-
-                // Vérifier la validité du token et l'état du compte
-                if (userDetails.isEnabled()
-                        && userDetails.isAccountNonLocked()
-                        && jwtService.isTokenValid(jwt, userDetails)) {
-
-                    UsernamePasswordAuthenticationToken authToken =
-                            new UsernamePasswordAuthenticationToken(
-                                    userDetails,
-                                    null,
-                                    userDetails.getAuthorities()
-                            );
-
-                    authToken.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request)
-                    );
-
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authToken);
-                }
+            // Un refresh token ne doit JAMAIS servir à accéder à un endpoint protégé.
+            if (!jwtService.isAccessToken(jwt)) {
+                filterChain.doFilter(request, response);
+                return;
             }
 
-        } catch (JwtException ex) {
+            final String userEmail = jwtService.extractUsername(jwt);
 
-            // Token expiré, malformé ou signature invalide
+            if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
+                if (jwtService.isTokenValid(jwt, userDetails)) {
+                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                            userDetails, null, userDetails.getAuthorities()
+                    );
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                }
+            }
+        } catch (JwtException | UsernameNotFoundException ex) {
+            // Token expiré, malformé, signature invalide... : on ne authentifie
+            // simplement pas la requête. C'est Spring Security (via le point
+            // d'entrée configuré dans SecurityConfig) qui décidera de la réponse
+            // à renvoyer - jamais une exception non gérée ici.
             SecurityContextHolder.clearContext();
         }
 

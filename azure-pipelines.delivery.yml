@@ -1,0 +1,75 @@
+# Reprise des stages GHCR et Kubernetes de Fatima (76bbfe8).
+parameters:
+  - name: ghcrImage
+    type: string
+  - name: stagingPool
+    type: string
+
+stages:
+  - stage: DockerPublish
+    dependsOn: DockerBuild
+    condition: and(eq(dependencies.DockerBuild.result, 'Succeeded'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+    lockBehavior: sequential
+    jobs:
+      - deployment: PublishImage
+        pool:
+          vmImage: ubuntu-latest
+        environment: ghcr-publish
+        variables:
+          - group: habitflow-ghcr-publish
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: false
+                - download: none
+                - download: current
+                  artifact: backend-image
+                - bash: |
+                    set -euo pipefail
+                    docker load < "$PIPELINE_WORKSPACE/backend-image/backend.tar.gz"
+                    python3 scripts/publish-ghcr.py
+                  displayName: 'Publish or verify the immutable GHCR tag'
+                  env:
+                    GHCR_IMAGE: ${{ parameters.ghcrImage }}
+                    GHCR_USERNAME: $(GHCR_USERNAME)
+                    GHCR_TOKEN: $(GHCR_TOKEN)
+                - publish: $(Pipeline.Workspace)/release
+                  artifact: habitflow-release
+
+  - stage: Deploy
+    dependsOn: DockerPublish
+    condition: and(eq(dependencies.DockerPublish.result, 'Succeeded'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+    lockBehavior: sequential
+    jobs:
+      - deployment: Staging
+        displayName: 'Deploy and smoke test staging'
+        environment: staging
+        pool:
+          name: ${{ parameters.stagingPool }}
+          demands:
+            - Agent.OS -equals Windows_NT
+        variables:
+          - group: habitflow-staging-smoke
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: false
+                - download: none
+                - download: current
+                  artifact: habitflow-release
+                - task: PowerShell@2
+                  displayName: 'Deploy by digest, verify health and smoke test'
+                  inputs:
+                    pwsh: true
+                    filePath: scripts/Deploy-Staging.ps1
+                  env:
+                    HABITFLOW_RELEASE_FILE: $(Pipeline.Workspace)/habitflow-release/release.json
+                    HABITFLOW_GHCR_IMAGE: ${{ parameters.ghcrImage }}
+                    HABITFLOW_EXPECTED_COMMIT: $(Build.SourceVersion)
+                    HABITFLOW_EXPECTED_RUN: $(Build.BuildId)
+                    HABITFLOW_SMOKE_EMAIL: $(HABITFLOW_SMOKE_EMAIL)
+                    HABITFLOW_SMOKE_PASSWORD: $(HABITFLOW_SMOKE_PASSWORD)

@@ -1,0 +1,46 @@
+# Install once using the staging administrator. Bind the agent identity separately.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: habitflow-deployer, namespace: habitflow }
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [create]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [hf-backend, hf-postgres]
+    verbs: [patch]
+  - apiGroups: [""]
+    resources: [services, persistentvolumeclaims]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [services]
+    resourceNames: [hf-backend, hf-postgres]
+    verbs: [get, patch]
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    resourceNames: [hf-postgres-pvc]
+    verbs: [get, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/portforward, pods/exec]
+    verbs: [get, create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [hf-backend, hf-db, hf-ghcr]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [hf-release]
+    verbs: [get, update]
+---
+# Empty state is only created during bootstrap. Do not apply it again.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: hf-release, namespace: habitflow }
+data: {}

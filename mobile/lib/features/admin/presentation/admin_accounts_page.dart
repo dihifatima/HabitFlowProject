@@ -42,7 +42,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
       side: const BorderSide(color: line),
       labelStyle: TextStyle(color: selected ? Colors.white : ink),
       onSelected: (_) =>
-      ref.read(adminStatusFilterProvider.notifier).state = value,
+          ref.read(adminStatusFilterProvider.notifier).state = value,
     );
   }
 
@@ -70,35 +70,39 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
           ],
         ),
         const SizedBox(height: 20),
-        ...ref.watch(adminAccountsProvider).when(
-          loading: () => const [LoadingView()],
-          error: (e, _) => [
-            SizedBox(
-              height: 240,
-              child: ErrorView(e,
-                  onRetry: () => ref.invalidate(adminAccountsProvider)),
-            ),
-          ],
-          data: (accounts) => [
-            if (accounts.isEmpty)
-              const Text('Aucun compte ne correspond à la recherche.'),
-            for (final a in accounts)
-              AdminTile(
-                icon: Icons.person_outline,
-                title: a.name,
-                subtitle: '${a.email} · ${a.roles.join(', ')}',
-                trailing: Text(
-                  a.isActive ? 'Actif' : 'Inactif',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: a.isActive ? ink : action,
+        ...ref
+            .watch(adminAccountsProvider)
+            .when(
+              loading: () => const [LoadingView()],
+              error: (e, _) => [
+                SizedBox(
+                  height: 240,
+                  child: ErrorView(
+                    e,
+                    onRetry: () => ref.invalidate(adminAccountsProvider),
                   ),
                 ),
-                onTap: () => context.go('/admin/comptes/${a.id}'),
-              ),
-          ],
-        ),
+              ],
+              data: (accounts) => [
+                if (accounts.isEmpty)
+                  const Text('Aucun compte ne correspond à la recherche.'),
+                for (final a in accounts)
+                  AdminTile(
+                    icon: Icons.person_outline,
+                    title: a.name,
+                    subtitle: '${a.email} · ${a.roles.join(', ')}',
+                    trailing: Text(
+                      a.isActive ? 'Actif' : 'Inactif',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: a.isActive ? ink : action,
+                      ),
+                    ),
+                    onTap: () => context.go('/admin/comptes/${a.id}'),
+                  ),
+              ],
+            ),
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: () => context.go('/admin/roles'),

@@ -8,7 +8,10 @@ class _FakeAdminApi extends Fake implements AdminApi {
   String? lastStatus;
 
   @override
-  Future<List<AdminAccount>> clients({String search = '', String? status}) async {
+  Future<List<AdminAccount>> clients({
+    String search = '',
+    String? status,
+  }) async {
     lastStatus = status;
     return [
       AdminAccount.fromJson({

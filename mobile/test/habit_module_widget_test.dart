@@ -10,6 +10,7 @@ import 'package:habitflow/core/network/api_client.dart';
 import 'package:habitflow/features/authentication/application/session_controller.dart';
 import 'package:habitflow/features/authentication/data/auth_api.dart';
 import 'package:habitflow/features/categories/presentation/category_icon_picker.dart';
+import 'package:habitflow/features/habits/application/habit_tracking_providers.dart';
 import 'package:habitflow/features/habits/data/habit.dart';
 
 import 'support/fixtures.dart';
@@ -150,6 +151,12 @@ void main() {
           }
           return jsonBody(categories);
         }
+        if (request.uri.path.endsWith('/goals/applicable')) {
+          return jsonBody(saved?['initialGoal']);
+        }
+        if (request.uri.path.endsWith('/records')) {
+          return jsonBody(habitPageJson([]));
+        }
         final data = request.data as Map<String, Object?>?;
         if (request.method == 'POST' || request.method == 'PUT') {
           saved = habitJson(
@@ -185,7 +192,7 @@ void main() {
       await _enter(tester, 'habit-target', '0,5');
       await _chooseUnit(tester, 'litres');
       await _tap(tester, find.text('Créer mon habitude'));
-      expect(find.text('0,5 L'), findsOneWidget);
+      expect(find.text('0 / 0,5 L'), findsOneWidget);
       expect(find.text('Pourcentage'), findsNothing);
 
       final created = adapter.seen.singleWhere(
@@ -443,7 +450,7 @@ void main() {
       adapter.seen.singleWhere((r) => r.method == 'POST').data['unit'],
       'minutes',
     );
-    expect(find.text('2 minutes'), findsOneWidget);
+    expect(find.text('0 / 2 minutes'), findsOneWidget);
   });
 
   testWidgets('validates and sends custom units only when selected', (
@@ -469,7 +476,7 @@ void main() {
       adapter.seen.singleWhere((r) => r.method == 'POST').data['unit'],
       maximum,
     );
-    expect(find.text('2 $maximum'), findsOneWidget);
+    expect(find.text('0 / 2 $maximum'), findsOneWidget);
   });
 
   testWidgets('shows an existing custom unit verbatim and never updates it', (
@@ -487,6 +494,12 @@ void main() {
         unit: unit,
         category: category,
       );
+      if (request.uri.path.endsWith('/goals/applicable')) {
+        return jsonBody(habit['initialGoal']);
+      }
+      if (request.uri.path.endsWith('/records')) {
+        return jsonBody(habitPageJson([]));
+      }
       return request.uri.path.endsWith(habitId)
           ? jsonBody(habit)
           : jsonBody(habitPageJson([habit]));
@@ -496,7 +509,7 @@ void main() {
     expect(find.byIcon(Icons.self_improvement_outlined), findsOneWidget);
     await _tap(tester, find.text('Boire'));
     expect(find.text(unit), findsOneWidget);
-    expect(find.text('2 $unit'), findsOneWidget);
+    expect(find.text('0 / 2 $unit'), findsOneWidget);
     expect(find.byIcon(Icons.self_improvement_outlined), findsOneWidget);
     await _tap(tester, find.text('Modifier l’habitude'));
     expect(find.text('Unité · $unit'), findsOneWidget);
@@ -559,6 +572,253 @@ void main() {
     },
   );
 
+  testWidgets(
+    'programs, edits, cancels and closes goals via the S2 endpoints',
+    (tester) async {
+      const futureId = '32387156-ba29-4e07-999b-ca176e4a8c85';
+      final current = {
+        'id': goalId,
+        'target': 2,
+        'validFrom': '2026-11-20',
+        'validUntil': null,
+      };
+      Map<String, Object?>? scheduled;
+      final (_, adapter) = await _mount(tester, (request) {
+        final path = request.uri.path;
+        if (path == '/api/client/habits/$habitId') return jsonBody(habitJson());
+        if (path.endsWith('/goals/applicable')) return jsonBody(current);
+        if (path.endsWith('/records')) return jsonBody(habitPageJson([]));
+        if (path.endsWith('/goals')) {
+          if (request.method == 'POST') {
+            scheduled = {
+              'id': futureId,
+              'target': request.data['target'],
+              'validFrom': '2026-12-18',
+              'validUntil': null,
+            };
+            return jsonBody(scheduled, status: 201);
+          }
+          return jsonBody([current, ?scheduled]);
+        }
+        if (path == '/api/client/goals/$futureId') {
+          if (request.method == 'PUT') {
+            scheduled = {...scheduled!, 'target': request.data['target']};
+            return jsonBody(scheduled);
+          }
+          scheduled = null;
+          return emptyBody();
+        }
+        if (path == '/api/client/goals/$goalId' && request.method == 'DELETE') {
+          current['validUntil'] = '2026-12-18';
+          return emptyBody();
+        }
+        throw StateError('${request.method} $path');
+      });
+      await _openDetail(tester);
+      expect(find.text('0 / 2 L'), findsOneWidget);
+      await _tap(tester, find.text('Objectifs'));
+      await _tap(tester, find.text('Programmer une cible'));
+      await _enter(tester, 'tracking-target', '3,125');
+      await _tap(tester, find.text('Enregistrer la cible'));
+      expect(find.text('Cible programmée'), findsOneWidget);
+      expect(find.text('3,125 L'), findsOneWidget);
+      await _tap(tester, find.text('Modifier la cible programmée'));
+      await _enter(tester, 'tracking-target', '4');
+      await _tap(tester, find.text('Enregistrer la cible'));
+      expect(find.text('4 L'), findsOneWidget);
+      await _tap(tester, find.text('Annuler la programmation'));
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, 'Annuler la programmation'),
+      );
+      expect(find.text('Cible programmée'), findsNothing);
+      await _tap(tester, find.text('Clôturer la cible'));
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, 'Clôturer la cible'),
+      );
+
+      final writes = adapter.seen
+          .where((request) => request.method != 'GET')
+          .toList();
+      expect(writes.map((r) => '${r.method} ${r.uri.path}'), [
+        'POST /api/client/habits/$habitId/goals',
+        'PUT /api/client/goals/$futureId',
+        'DELETE /api/client/goals/$futureId',
+        'DELETE /api/client/goals/$goalId',
+      ]);
+      expect(writes[0].data, {
+        'target': 3.125,
+        'timeZone': 'Africa/Casablanca',
+      });
+      expect(writes[1].data, {'target': 4, 'timeZone': 'Africa/Casablanca'});
+      expect(writes[2].queryParameters, {'timeZone': 'Africa/Casablanca'});
+      expect(writes[3].queryParameters, {'timeZone': 'Africa/Casablanca'});
+    },
+  );
+
+  testWidgets(
+    'retries a realization with the same key, then corrects and removes it',
+    (tester) async {
+      const recordId = '32387156-ba29-4e07-999b-ca176e4a8c86';
+      final creation = <Map<String, Object?>>[];
+      Map<String, Object?>? record;
+      final (_, adapter) = await _mount(tester, (request) {
+        final path = request.uri.path;
+        if (path == '/api/client/habits/$habitId') return jsonBody(habitJson());
+        if (path.endsWith('/goals/applicable')) {
+          return jsonBody(habitJson()['initialGoal']);
+        }
+        if (path.endsWith('/records')) {
+          if (request.method == 'POST') {
+            creation.add(
+              Map<String, Object?>.of(request.data as Map<String, Object?>),
+            );
+            record ??= {'id': recordId, 'habitId': habitId, ...creation.last}
+              ..remove('timeZone');
+            return creation.length == 1
+                ? jsonBody({}, status: 503)
+                : jsonBody(record);
+          }
+          final date = record?['recordDate'] as String?;
+          final from = request.queryParameters['from'] as String?;
+          final to = request.queryParameters['to'] as String?;
+          final inRange =
+              date != null &&
+              (from == null || date.compareTo(from) >= 0) &&
+              (to == null || date.compareTo(to) <= 0);
+          return jsonBody(habitPageJson([if (inRange) record!]));
+        }
+        if (path == '/api/client/records/$recordId') {
+          if (request.method == 'PUT') {
+            record = {
+              ...record!,
+              'quantity': request.data['quantity'],
+              'recordDate': request.data['recordDate'],
+            };
+            return jsonBody(record);
+          }
+          record = null;
+          return emptyBody();
+        }
+        throw StateError('${request.method} $path');
+      });
+      await _openDetail(tester);
+      await _tap(tester, find.text('Ajouter une réalisation'));
+      await _enter(tester, 'record-quantity', '1,5');
+      expect(find.text('Après cette saisie'), findsOneWidget);
+      await _tap(tester, find.text('Enregistrer la réalisation'));
+      expect(
+        find.text('Le serveur n’a pas pu traiter la demande. Réessayez.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Enregistrer la réalisation'));
+      expect(creation, hasLength(2));
+      expect(creation.first, creation.last);
+      expect(isHabitUuid(creation.first['clientKey']! as String), isTrue);
+      expect(creation.first['recordDate'], '2026-12-17');
+      expect(creation.first['timeZone'], 'Africa/Casablanca');
+      expect(find.text('1,5 / 2 L'), findsOneWidget);
+
+      await _tap(tester, find.text('Historique des saisies'));
+      await _tap(tester, find.byTooltip('Actions pour cette réalisation'));
+      await _tap(tester, find.text('Corriger'));
+      await _enter(tester, 'record-quantity', '2');
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byKey(const Key('record-date')),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      await _selectDay(tester, 16);
+      await _tap(tester, find.text('Enregistrer la correction'));
+      final update = adapter.seen.singleWhere(
+        (request) => request.method == 'PUT',
+      );
+      expect(update.uri.path, '/api/client/records/$recordId');
+      expect(update.data, {
+        'recordDate': '2026-12-16',
+        'quantity': 2,
+        'timeZone': 'Africa/Casablanca',
+      });
+      expect(find.text('2 L'), findsOneWidget);
+      await _tap(tester, find.text('Filtrer par date'));
+      await _selectDay(tester, 16);
+      expect(adapter.seen.last.queryParameters, {
+        'from': '2026-12-16',
+        'to': '2026-12-16',
+        'page': 0,
+        'size': 20,
+      });
+      await _tap(tester, find.byTooltip('Actions pour cette réalisation'));
+      await _tap(tester, find.text('Supprimer'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Supprimer'));
+      expect(find.text('Aucune réalisation.'), findsOneWidget);
+      expect(
+        adapter.seen.singleWhere((r) => r.method == 'DELETE').uri.path,
+        '/api/client/records/$recordId',
+      );
+      await _tap(tester, find.byType(BackButton));
+      expect(find.text('0 / 2 L'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'sums every page of a partial ISO week with the applicable goal',
+    (tester) async {
+      final goal = {
+        'id': goalId,
+        'validFrom': '2026-12-16',
+        'validUntil': null,
+        'target': 3,
+      };
+      final (_, adapter) = await _mount(tester, (request) {
+        final path = request.uri.path;
+        if (path == '/api/client/habits/$habitId') {
+          return jsonBody({
+            ...habitJson(),
+            'frequency': 'WEEKLY',
+            'startDate': '2026-12-16',
+            'initialGoal': goal,
+          });
+        }
+        if (path.endsWith('/goals/applicable')) return jsonBody(goal);
+        if (path.endsWith('/records')) {
+          final page = request.queryParameters['page'] as int;
+          return jsonBody(
+            habitPageJson(
+              [
+                {
+                  'id': page == 0 ? habitId : otherHabitId,
+                  'recordDate': page == 0 ? '2026-12-17' : '2026-12-16',
+                  'quantity': page == 0 ? 1.125 : 1.875,
+                },
+              ],
+              page: page,
+              totalPages: 2,
+              totalElements: 2,
+            ),
+          );
+        }
+        throw StateError('${request.method} $path');
+      });
+      await _openDetail(tester);
+      expect(find.text('Cible cette semaine'), findsOneWidget);
+      expect(find.text('3 / 3 L'), findsOneWidget);
+      expect(find.text('100 % · Objectif atteint'), findsOneWidget);
+      expect(
+        adapter.seen
+            .where((r) => r.uri.path.endsWith('/records'))
+            .map((r) => r.queryParameters),
+        [
+          {'from': '2026-12-16', 'to': '2026-12-17', 'page': 0, 'size': 100},
+          {'from': '2026-12-16', 'to': '2026-12-17', 'page': 1, 'size': 100},
+        ],
+      );
+    },
+  );
+
   testWidgets('redirects an administrator away from private client routes', (
     tester,
   ) async {
@@ -599,7 +859,8 @@ Future<(ProviderContainer, TestAdapter)> _mount(
       '/auth/me' || '/client/profile' => jsonBody(account),
       '/auth/logout' => emptyBody(),
       '/auth/login' => login ?? authResponse(accessPair),
-      '/api/notifications/unread-count' || '/api/notifications' => jsonBody([]),
+      '/api/notifications/unread/count' => jsonBody({'count': 0}),
+      '/api/notifications' => jsonBody([]),
       _ => reply(request),
     },
   );
@@ -607,6 +868,12 @@ Future<(ProviderContainer, TestAdapter)> _mount(
   final container = ProviderContainer(
     overrides: [
       apiClientProvider.overrideWithValue(client),
+      habitCalendarProvider.overrideWith(
+        (_) => HabitCalendar(
+          'Africa/Casablanca',
+          () => DateTime(2026, 12, 17, 12),
+        ),
+      ),
       sessionTokenStoreProvider.overrideWithValue(TestTokenStore(accessPair)),
     ],
   );
@@ -631,6 +898,20 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openDetail(WidgetTester tester) async {
+  GoRouter.of(
+    tester.element(find.byType(Scaffold).first),
+  ).go('/habitudes/$habitId');
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectDay(WidgetTester tester, int day) async {
+  final dialog = find.byType(DatePickerDialog);
+  await _tap(tester, find.descendant(of: dialog, matching: find.text('$day')));
+  final locale = MaterialLocalizations.of(tester.element(dialog));
+  await _tap(tester, find.text(locale.okButtonLabel));
+}
+
 Future<void> _chooseUnit(WidgetTester tester, String name) async {
   await _tap(tester, find.byKey(const Key('habit-unit')));
   await _tap(tester, find.byKey(Key('habit-unit-$name')));
@@ -645,6 +926,12 @@ Future<TestAdapter> _openNewHabit(WidgetTester tester) async {
     if (request.method == 'POST') {
       saved = habitJson(unit: request.data['unit'] as String);
       return jsonBody(saved, status: 201);
+    }
+    if (request.uri.path.endsWith('/goals/applicable')) {
+      return jsonBody(saved?['initialGoal']);
+    }
+    if (request.uri.path.endsWith('/records')) {
+      return jsonBody(habitPageJson([]));
     }
     return request.uri.path.endsWith(habitId)
         ? jsonBody(saved)

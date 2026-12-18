@@ -79,15 +79,15 @@ void main() {
           ) => jsonBody(profileJson),
           ('PUT', '/client/profile/password') ||
           ('DELETE', '/client/profile') => emptyBody(),
-          ('GET', '/api/notifications' || '/api/notifications/unread-count') =>
-            jsonBody([
-              {
-                'id': 11,
-                'read': false,
-                'createdAt': '2026-11-30T11:08:01',
-                'client': {'nested': 'ignored'},
-              },
-            ]),
+          ('GET', '/api/notifications/unread/count') => jsonBody({'count': 1}),
+          ('GET', '/api/notifications') => jsonBody([
+            {
+              'id': 11,
+              'read': false,
+              'createdAt': '2026-11-30T11:08:01',
+              'client': {'nested': 'ignored'},
+            },
+          ]),
           ('PATCH', '/api/notifications/11/read') => ResponseBody.fromString(
             'Notification marquée comme lue',
             200,

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -48,6 +49,7 @@ public class AdminClientServiceImpl implements AdminClientService {
                 result.getTotalElements(),
                 result.getTotalPages());
     }
+
     @Override
     @Transactional(readOnly = true)
     public AdminClientResponse getClient(Long id) {
@@ -67,7 +69,7 @@ public class AdminClientServiceImpl implements AdminClientService {
         }
 
         client.setStatus(ClientStatus.BLOCKED);
-        client.setBlockedAt(LocalDateTime.now());
+        client.setBlockedAt(LocalDateTime.now(ZoneId.systemDefault()));
         client.setBlockReason(reason);
         clientRepository.save(client);
 
@@ -104,7 +106,7 @@ public class AdminClientServiceImpl implements AdminClientService {
         }
 
         client.setStatus(ClientStatus.ARCHIVED);
-        client.setArchivedAt(LocalDateTime.now());
+        client.setArchivedAt(LocalDateTime.now(ZoneId.systemDefault()));
         clientRepository.save(client);
 
         authTokenService.revokeAllRefreshTokens(client);

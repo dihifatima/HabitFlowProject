@@ -3,14 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/ui/account_navigation.dart';
 import '../data/progress_api.dart';
 
-const hfInk = Color(0xFF152C36);
-const hfAction = Color(0xFF153C4C);
-const hfMist = Color(0xFFE6EFF1);
-const hfBg = Color(0xFFF2F6F6);
-const hfLine = Color(0xFFDCE6E8);
-const hfMuted = Color(0xFF5F7178);
+const hfInk = Color(0xFF1E293B);
+const hfAction = Color(0xFF254E91);
+const hfMist = Color(0xFFE6EDF8);
+const hfBg = Color(0xFFF8FAFC);
+const hfLine = Color(0xFFDCE3ED);
+const hfMuted = Color(0xFF64748B);
 const hfSage = Color(0xFFDCEEE3);
 const hfSageInk = Color(0xFF2F6B4F);
 const hfSky = Color(0xFFA9C9D1);
@@ -23,7 +24,20 @@ String fmt(num v) {
   return s.replaceAll('.', ',');
 }
 
-const _months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const _months = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 String longDate(DateTime d) => '${shortDate(d)} ${d.year}';
 
@@ -71,8 +85,14 @@ class PScaffold extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(title,
-              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: hfInk)),
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+              color: hfInk,
+            ),
+          ),
         ),
         const SizedBox(height: 4),
         Text(subtitle, style: const TextStyle(color: hfMuted)),
@@ -82,15 +102,24 @@ class PScaffold extends StatelessWidget {
     );
     return Scaffold(
       backgroundColor: hfBg,
+      bottomNavigationBar: const AccountNavigation(
+        selected: AccountDestination.progress,
+      ),
       body: SafeArea(
-        child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list),
+        child: onRefresh == null
+            ? list
+            : RefreshIndicator(onRefresh: onRefresh!, child: list),
       ),
     );
   }
 }
 
 class PCard extends StatelessWidget {
-  const PCard({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+  const PCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
 
   final Widget child;
   final EdgeInsets padding;
@@ -103,7 +132,11 @@ class PCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       border: Border.all(color: hfLine),
       boxShadow: const [
-        BoxShadow(color: Color(0x0F152C36), blurRadius: 14, offset: Offset(0, 5)),
+        BoxShadow(
+          color: Color(0x0F152C36),
+          blurRadius: 14,
+          offset: Offset(0, 5),
+        ),
       ],
     ),
     child: child,
@@ -118,8 +151,14 @@ class PTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 12),
-    child: Text(text,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hfInk)),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        color: hfInk,
+      ),
+    ),
   );
 }
 
@@ -162,16 +201,27 @@ class PTile extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(color: hfMist, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(
+              color: hfMist,
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Icon(icon, size: 19, color: hfAction),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(label,
-                style: const TextStyle(fontWeight: FontWeight.w700, color: hfInk)),
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700, color: hfInk),
+            ),
           ),
-          Text(value,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: hfAction)),
+          Text(
+            value,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              color: hfAction,
+            ),
+          ),
         ],
       ),
     ),
@@ -192,11 +242,20 @@ class Medal extends StatelessWidget {
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: badge.obtained ? hfSand : hfMist,
-      border: Border.all(color: badge.obtained ? const Color(0xFFE3CF9E) : hfLine, width: 2),
+      border: Border.all(
+        color: badge.obtained ? const Color(0xFFE3CF9E) : hfLine,
+        width: 2,
+      ),
     ),
     child: badge.obtained
-        ? Text('${badge.threshold}',
-        style: TextStyle(fontSize: size * .42, fontFamily: 'serif', color: hfBrown))
+        ? Text(
+            '${badge.threshold}',
+            style: TextStyle(
+              fontSize: size * .42,
+              fontFamily: 'serif',
+              color: hfBrown,
+            ),
+          )
         : Icon(Icons.lock_outline, size: size * .38, color: hfMuted),
   );
 }
@@ -211,18 +270,28 @@ Future<void> showBadgeReward(BuildContext context, List<BadgeData> badges) {
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 8),
-          Text(badges.length > 1 ? 'Nouveaux badges !' : 'Nouveau badge !',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: hfInk)),
+          Text(
+            badges.length > 1 ? 'Nouveaux badges !' : 'Nouveau badge !',
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: hfInk,
+            ),
+          ),
           const SizedBox(height: 16),
           for (final b in badges) ...[
             Medal(badge: b, size: 84),
             const SizedBox(height: 8),
-            Text(b.label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700, color: hfInk)),
-            Text(b.description,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: hfMuted)),
+            Text(
+              b.label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700, color: hfInk),
+            ),
+            Text(
+              b.description,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: hfMuted),
+            ),
             const SizedBox(height: 12),
           ],
         ],
@@ -248,7 +317,9 @@ class RateChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
-    var highlight = bars.lastIndexWhere((b) => !b.from.isAfter(day) && !b.to.isBefore(day));
+    var highlight = bars.lastIndexWhere(
+      (b) => !b.from.isAfter(day) && !b.to.isBefore(day),
+    );
     if (highlight < 0) highlight = bars.lastIndexWhere((b) => b.rate != null);
     return Column(
       children: [
@@ -277,28 +348,37 @@ class RateChart extends StatelessWidget {
                         for (final (i, b) in bars.indexed)
                           Expanded(
                             child: Semantics(
-                              label: '${b.label} : ${b.rate == null ? 'aucune donnée' : '${b.rate} %'}',
+                              label:
+                                  '${b.label} : ${b.rate == null ? 'aucune donnée' : '${b.rate} %'}',
                               child: ExcludeSemantics(
                                 child: Align(
                                   alignment: Alignment.bottomCenter,
                                   child: TweenAnimationBuilder<double>(
-                                    tween: Tween(begin: 0, end: (b.rate ?? 0) / 100),
+                                    tween: Tween(
+                                      begin: 0,
+                                      end: (b.rate ?? 0) / 100,
+                                    ),
                                     duration: const Duration(milliseconds: 700),
                                     curve: Curves.easeOutCubic,
                                     builder: (_, t, _) => Container(
                                       height: 6 + 106 * t,
-                                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(8),
                                         gradient: b.rate == null
                                             ? null
                                             : LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: i == highlight
-                                              ? const [hfAction, hfInk]
-                                              : const [hfSky, Color(0xFFD3E4E8)],
-                                        ),
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: i == highlight
+                                                    ? const [hfAction, hfInk]
+                                                    : const [
+                                                        hfSky,
+                                                        Color(0xFFD3E4E8),
+                                                      ],
+                                              ),
                                         color: b.rate == null ? hfLine : null,
                                       ),
                                     ),
@@ -322,8 +402,10 @@ class RateChart extends StatelessWidget {
             for (final b in bars)
               Expanded(
                 child: Center(
-                  child: Text(b.label,
-                      style: const TextStyle(fontSize: 10, color: hfMuted)),
+                  child: Text(
+                    b.label,
+                    style: const TextStyle(fontSize: 10, color: hfMuted),
+                  ),
                 ),
               ),
           ],
@@ -342,7 +424,11 @@ class _Grid extends CustomPainter {
     for (final f in [0.0, .5, 1.0]) {
       final y = (size.height - 1) * (1 - f);
       for (double x = 0; x < size.width; x += 8) {
-        canvas.drawLine(Offset(x, y), Offset(math.min(x + 4, size.width), y), paint);
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + 4, size.width), y),
+          paint,
+        );
       }
     }
   }

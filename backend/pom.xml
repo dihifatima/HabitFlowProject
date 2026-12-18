@@ -14,14 +14,13 @@
 	<name>HabitFlowProject</name>
 	<description>HabitFlowProject</description>
 
-	
 	<properties>
 		<java.version>21</java.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
 		<sonar.organization>dihifatima</sonar.organization>
-		<sonar.coverage.jacoco.xmlReportPaths>
-			${project.basedir}/target/site/jacoco/jacoco.xml
-		</sonar.coverage.jacoco.xmlReportPaths>
+		<sonar.sources>src/main/java,src/main/resources/templates</sonar.sources>
+		<sonar.maven.scanAll>false</sonar.maven.scanAll>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 
 	<dependencies>
@@ -49,6 +48,10 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -83,6 +86,20 @@
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
+		</dependency>
+
+		<!-- Firebase Cloud Messaging (Admin SDK) : déclaré UNE SEULE FOIS -->
+		<dependency>
+			<groupId>com.google.firebase</groupId>
+			<artifactId>firebase-admin</artifactId>
+			<version>9.12.0</version>
+			<exclusions>
+				<!-- Évite que Spring renvoie du XML au lieu de JSON (amené par google-cloud-storage) -->
+				<exclusion>
+					<groupId>com.fasterxml.jackson.dataformat</groupId>
+					<artifactId>jackson-dataformat-xml</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
 		<!-- JWT -->
@@ -165,7 +182,6 @@
 				</configuration>
 			</plugin>
 
-			<!-- maven-compiler-plugin : un seul bloc (fusion des deux doublons) -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>

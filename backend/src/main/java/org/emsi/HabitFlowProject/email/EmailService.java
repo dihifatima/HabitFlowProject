@@ -3,7 +3,6 @@ package org.emsi.HabitFlowProject.email;
 import org.emsi.HabitFlowProject.user.Token;
 import org.emsi.HabitFlowProject.user.TokenRepository;
 import org.emsi.HabitFlowProject.user.User;
-import org.emsi.HabitFlowProject.user.UserRepository;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +20,9 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 
@@ -29,17 +30,17 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class EmailService {
+    private static final SecureRandom RANDOM = new SecureRandom();
     private final JavaMailSender mailSender;
     private final SpringTemplateEngine templateEngine;
     private final TokenRepository tokenRepository;
-    private final UserRepository userRepository;
     @Value("${application.mailing.frontend.activation-url}")
     private String activationUrl;
     @Value("${application.mailing.frontend.reset-password-url}")
     private String resetPasswordUrl;
     @Value("${MAIL_USERNAME:}")
     private String mailUsername;
-    @Transactional
+    @Transactional(rollbackFor = MessagingException.class)
     public void sendValidationEmail(User user) throws MessagingException {
         var newToken = generateAndSendActivationToken(user);
         try {
@@ -53,31 +54,27 @@ public class EmailService {
             );
         }catch (MessagingException e){
             log.error("Mail error", e);
-            tokenRepository.deleteByUserId(user.getId());
-            userRepository.deleteById(user.getId());
             throw new MessagingException("Failed to send validation email to " + user.getEmail() , e);
         }
     }
 
     private String generateAndSendActivationToken(User user) {
         String generatedToken = generateActiveCode(6);
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
         var token = Token.builder()
                 .token(generatedToken)
-                .createAt(LocalDateTime.now())
-                .expiredAt(LocalDateTime.now().plusMinutes(15))
+                .createAt(now)
+                .expiredAt(now.plusMinutes(15))
                 .user(user)
                 .build();
         tokenRepository.save(token);
         return generatedToken;
     }
 
-    public String generateActiveCode(int lenght) {
-        String character = "0123456789";
+    public String generateActiveCode(int length) {
         StringBuilder codeBuilder = new StringBuilder();
-        SecureRandom secureRandom = new SecureRandom();
-        for(int i= 0;i<lenght;i++){
-            int randomIndex = secureRandom.nextInt(character.length());
-            codeBuilder.append(character.charAt(randomIndex));
+        for (int i = 0; i < length; i++) {
+            codeBuilder.append(RANDOM.nextInt(10));
         }
         return codeBuilder.toString();
     }
@@ -95,7 +92,8 @@ public class EmailService {
         if (emailTemplate == null) {
             templateName = "confirm-email";
         } else {
-            templateName = emailTemplate.name().toLowerCase();        }
+            templateName = emailTemplate.name().toLowerCase(Locale.ROOT);
+        }
 
         MimeMessage mimeMessage = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(

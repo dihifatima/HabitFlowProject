@@ -44,7 +44,7 @@ void main() {
         (r) => switch (r.uri.path) {
           '/auth/login' => login.future,
           '/client/profile' => jsonBody(profileJson),
-          '/api/notifications/unread-count' => jsonBody([]),
+          '/api/notifications/unread/count' => jsonBody({'count': 0}),
           _ => throw StateError('Unexpected route'),
         },
       );
@@ -230,17 +230,9 @@ void main() {
           ('GET', '/api/notifications') => jsonBody([
             {'id': 9, 'read': isRead, 'createdAt': '2026-12-02T14:30:00'},
           ]),
-          ('GET', '/api/notifications/unread-count') => jsonBody(
-            isRead
-                ? []
-                : [
-                    {
-                      'id': 9,
-                      'read': false,
-                      'createdAt': '2026-12-02T14:30:00',
-                    },
-                  ],
-          ),
+          ('GET', '/api/notifications/unread/count') => jsonBody({
+            'count': isRead ? 0 : 1,
+          }),
           ('PUT', '/client/profile/notifications') => jsonBody({
             ...profileJson,
             'fullName': name,
