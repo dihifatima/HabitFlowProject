@@ -17,6 +17,7 @@ class NotificationsPage extends ConsumerStatefulWidget {
 
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   final _pending = <int>{};
+  bool _markingAll = false; // AJOUT
 
   Future<void> _markRead(int id) async {
     if (!_pending.add(id)) return;
@@ -32,6 +33,61 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     }
   }
 
+  // AJOUT : tout marquer comme lu
+  Future<void> _markAllRead() async {
+    if (_markingAll) return;
+    setState(() => _markingAll = true);
+    try {
+      await ref.read(notificationsApiProvider).markAllRead();
+      if (!mounted) return;
+      await _refresh();
+    } on ApiFailure catch (error) {
+      if (mounted) showConfirmation(context, error.message);
+    } finally {
+      if (mounted) setState(() => _markingAll = false);
+    }
+  }
+
+  // AJOUT : suppression avec confirmation
+  Future<void> _delete(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer la notification ?'),
+        content: const Text('Cette action est définitive.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !_pending.add(id)) return;
+    setState(() {});
+    try {
+      await ref.read(notificationsApiProvider).delete(id);
+      if (!mounted) return;
+      await _refresh();
+    } on ApiFailure catch (error) {
+      if (mounted) showConfirmation(context, error.message);
+    } finally {
+      if (mounted) setState(() => _pending.remove(id));
+    }
+  }
+
+  // AJOUT : un appui marque comme lue, puis ouvre les rappels de l'habitude concernée
+  Future<void> _open(InboxNotification entry) async {
+    if (!entry.read) await _markRead(entry.id);
+    if (!mounted) return;
+    final habitId = entry.habitId;
+    if (habitId != null) context.push('/habitudes/$habitId/rappels');
+  }
+
   Future<void> _refresh() async {
     ref.invalidate(unreadNotificationsProvider);
     final refreshed = ref.refresh(notificationsProvider.future);
@@ -45,10 +101,22 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   @override
   Widget build(BuildContext context) {
     final notifications = ref.watch(notificationsProvider);
+    final hasUnread =
+        notifications.valueOrNull?.any((entry) => !entry.read) ?? false;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
+          IconButton(
+            tooltip: 'Tout marquer comme lu',
+            icon: const Icon(Icons.done_all_rounded),
+            onPressed: hasUnread && !_markingAll ? _markAllRead : null,
+          ),
+          IconButton(
+            tooltip: 'Rappels',
+            icon: const Icon(Icons.alarm_add_outlined),
+            onPressed: () => context.push('/rappels'),
+          ),
           IconButton(
             tooltip: 'Préférences de notifications',
             icon: const Icon(Icons.tune_rounded),
@@ -88,7 +156,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                       return _NotificationTile(
                         entry: entry,
                         pending: _pending.contains(entry.id),
+                        onTap: () => _open(entry),
                         onRead: () => _markRead(entry.id),
+                        onDelete: () => _delete(entry.id),
                       );
                     },
                   ),
@@ -106,12 +176,16 @@ class _NotificationTile extends StatelessWidget {
   const _NotificationTile({
     required this.entry,
     required this.pending,
+    required this.onTap,
     required this.onRead,
+    required this.onDelete,
   });
 
   final InboxNotification entry;
   final bool pending;
+  final VoidCallback onTap;
   final VoidCallback onRead;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -121,27 +195,49 @@ class _NotificationTile extends StatelessWidget {
         ? null
         : '${locale.formatMediumDate(date)} · ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Card(
       color: entry.read ? null : colors.primaryContainer,
       child: ListTile(
+        onTap: pending ? null : onTap,
         leading: Icon(
           entry.read
               ? Icons.notifications_none_rounded
               : Icons.notifications_active_outlined,
         ),
-        title: Text(entry.read ? 'Notification lue' : 'Notification non lue'),
-        subtitle: dateLabel == null ? null : Text(dateLabel),
-        trailing: entry.read
-            ? null
-            : pending
+        // MODIFIÉ : titre et contenu réels de la notification
+        title: Text(
+          entry.title.isEmpty ? 'Notification' : entry.title,
+          style: entry.read ? null : const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (entry.body.isNotEmpty) Text(entry.body),
+            if (dateLabel != null)
+              Text(dateLabel, style: textTheme.bodySmall),
+          ],
+        ),
+        trailing: pending
             ? const SizedBox.square(
                 dimension: 24,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : IconButton(
-                tooltip: 'Marquer comme lue',
-                onPressed: onRead,
-                icon: const Icon(Icons.done_rounded),
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!entry.read)
+                    IconButton(
+                      tooltip: 'Marquer comme lue',
+                      onPressed: onRead,
+                      icon: const Icon(Icons.done_rounded),
+                    ),
+                  IconButton(
+                    tooltip: 'Supprimer',
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                ],
               ),
       ),
     );

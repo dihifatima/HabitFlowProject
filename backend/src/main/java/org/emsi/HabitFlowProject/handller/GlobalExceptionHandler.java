@@ -257,5 +257,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "CATEGORY_IN_USE", "message", ex.getMessage()));
     }
+    @ExceptionHandler(ReminderNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleReminderNotFound(ReminderNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", "REMINDER_NOT_FOUND", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ReminderConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleReminderConflict(ReminderConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "REMINDER_CONFLICT", "message", ex.getMessage()));
+    }
 
 }
