@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:habitflow/features/notifications/presentation/push_service.dart';
 
 import '../../../core/ui/account_navigation.dart';
 import '../../../core/ui/account_ui.dart';
@@ -73,12 +74,16 @@ class ProfilePage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
+
               OutlinedButton.icon(
-                onPressed: () =>
-                    session.signOut(confirmation: 'Vous êtes déconnecté.'),
+                onPressed: () async {
+                  await ref.read(pushServiceProvider).unregister();
+                  await session.signOut(confirmation: 'Vous êtes déconnecté.');
+                },
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text('Se déconnecter'),
               ),
+
               TextButton(
                 onPressed: () => context.go('/profil/supprimer'),
                 style: TextButton.styleFrom(

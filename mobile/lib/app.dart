@@ -1,13 +1,21 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:habitflow/features/notifications/presentation/push_service.dart';
 
 import 'core/ui/account_ui.dart';
 import 'features/admin/presentation/admin_accounts_page.dart';
 import 'features/admin/presentation/admin_categories_page.dart';
 import 'features/admin/presentation/admin_profile_page.dart';
+import 'features/admin/presentation/admin_dashboard_page.dart';
+import 'features/admin/presentation/admin_roles_page.dart';
+import 'features/admin/presentation/admin_user_detail_page.dart';
 import 'features/authentication/application/session_controller.dart';
+
 import 'features/authentication/presentation/auth_pages.dart';
 import 'features/categories/presentation/categories_page.dart';
 import 'features/habits/presentation/habit_detail_page.dart';
@@ -15,9 +23,16 @@ import 'features/habits/presentation/habit_form_page.dart';
 import 'features/habits/presentation/habits_page.dart';
 import 'features/notifications/presentation/notifications_pages.dart';
 import 'features/profile/presentation/profile_pages.dart';
+import 'features/progress/presentation/badges_page.dart';
+import 'features/progress/presentation/history_page.dart';
+import 'features/progress/presentation/stats_page.dart';
+import 'features/reminders/presentation/habit_reminders_page.dart';
+import 'features/reminders/presentation/reminder_form_page.dart';
+import 'features/reminders/presentation/reminder_habit_picker_page.dart';
 
 final _routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionProvider.notifier);
+  String? pendingReminderPath;
   final router = GoRouter(
     initialLocation: '/profil',
     refreshListenable: session,
@@ -30,13 +45,21 @@ final _routerProvider = Provider<GoRouter>((ref) {
       final enteringAccount =
           path == '/connexion' || path.startsWith('/connexion/');
       if (session.phase == SessionPhase.signedOut) {
+        pendingReminderPath = null;
         return enteringAccount ? null : '/connexion';
       }
-      final home = session.isAdmin ? '/admin/comptes' : '/profil';
+      final reminderPath = pendingReminderPath;
+      pendingReminderPath = null;
+      if (reminderPath != null && session.isClient) return reminderPath;
+
+      final home = session.isAdmin ? '/admin/tableau' : '/profil';
       if (enteringAccount || path == '/session') return home;
       if (!session.isAdmin && path.startsWith('/admin')) return '/profil';
       if (!session.isClient &&
           (path.startsWith('/notifications') ||
+              path == '/rappels' ||
+              path == '/bilan' ||
+              path.startsWith('/bilan/') ||
               path == '/habitudes' ||
               path.startsWith('/habitudes/') ||
               path == '/categories' ||
@@ -72,8 +95,24 @@ final _routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/admin/tableau',
+        builder: (_, _) => const AdminDashboardPage(),
+      ),
+      GoRoute(path: '/admin/roles', builder: (_, _) => const AdminRolesPage()),
+      GoRoute(
         path: '/admin/comptes',
         builder: (_, _) => const AdminAccountsPage(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, state) {
+              final id = int.tryParse(state.pathParameters['id']!);
+              return id == null
+                  ? const AdminAccountsPage()
+                  : AdminUserDetailPage(id: id);
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/admin/categories',
@@ -116,8 +155,41 @@ final _routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, state) =>
                     HabitFormPage(habitId: state.pathParameters['habitId']!),
               ),
+              GoRoute(
+                path: 'rappels',
+                builder: (_, state) => HabitRemindersPage(
+                  habitId: state.pathParameters['habitId']!,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'nouveau',
+                    builder: (_, state) => ReminderFormPage(
+                      habitId: state.pathParameters['habitId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: ':reminderId/modifier',
+                    builder: (_, state) => ReminderFormPage(
+                      habitId: state.pathParameters['habitId']!,
+                      reminderId: state.pathParameters['reminderId'],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
+        ],
+      ),
+      GoRoute(
+        path: '/rappels',
+        builder: (_, _) => const ReminderHabitPickerPage(),
+      ),
+      GoRoute(
+        path: '/bilan',
+        builder: (_, _) => const StatsPage(),
+        routes: [
+          GoRoute(path: 'badges', builder: (_, _) => const BadgesPage()),
+          GoRoute(path: 'historique', builder: (_, _) => const HistoryPage()),
         ],
       ),
       GoRoute(path: '/categories', builder: (_, _) => const CategoriesPage()),
@@ -141,6 +213,35 @@ final _routerProvider = Provider<GoRouter>((ref) {
       ),
     ),
   );
+
+  if (!kIsWeb && Firebase.apps.isNotEmpty) {
+    var disposed = false;
+    ref.onDispose(() => disposed = true);
+
+    void open(RemoteMessage message) {
+      final habitId = message.data['habitId'];
+      if (disposed || habitId is! String || habitId.isEmpty) return;
+      final path = '/habitudes/${Uri.encodeComponent(habitId)}/rappels';
+      if (session.phase == SessionPhase.checking ||
+          session.phase == SessionPhase.unavailable) {
+        pendingReminderPath = path;
+      } else if (session.phase == SessionPhase.signedIn && session.isClient) {
+        router.go(path);
+      }
+    }
+
+    final openedSub = FirebaseMessaging.onMessageOpenedApp.listen(open);
+    ref.onDispose(openedSub.cancel);
+    FirebaseMessaging.instance
+        .getInitialMessage()
+        .then((m) {
+          if (m != null) open(m);
+        })
+        .catchError((e) {
+          debugPrint('INITIAL MESSAGE ERROR: $e');
+        });
+  }
+
   ref.onDispose(router.dispose);
   return router;
 });
@@ -165,6 +266,18 @@ class HabitFlowApp extends ConsumerWidget {
         ),
       );
     }
+
+    // CHANGÉ : un seul listener (il y en avait deux) + l'erreur est affichée
+    ref.listen(clientSessionProvider, (previous, next) {
+      if (next != null && Firebase.apps.isNotEmpty) {
+        final push = ref.read(pushServiceProvider);
+        push.listenForeground();
+        push.register().catchError((e, st) {
+          debugPrint('PUSH REGISTER ERROR: $e\n$st');
+        });
+      }
+    });
+
     return MaterialApp.router(
       title: 'HabitFlow',
       theme: theme,

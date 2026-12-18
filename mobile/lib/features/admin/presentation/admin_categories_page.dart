@@ -18,7 +18,7 @@ class AdminCategoriesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AdminScaffold(
-      index: 1,
+      index: 2,
       title: 'Catégories communes',
       subtitle: 'Référentiel partagé',
       children: ref

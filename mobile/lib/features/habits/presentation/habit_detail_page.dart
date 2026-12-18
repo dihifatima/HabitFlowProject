@@ -137,6 +137,14 @@ class _HabitDetailPageState extends ConsumerState<HabitDetailPage> {
           label: const Text('Modifier l’habitude'),
         ),
         const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _deleting
+              ? null
+              : () => context.push('/habitudes/${habit.id}/rappels'),
+          icon: const Icon(Icons.alarm_rounded),
+          label: const Text('Gérer les rappels'),
+        ),
+        const SizedBox(height: 8),
         Builder(
           builder: (context) => TextButton.icon(
             onPressed: _deleting ? null : () => _delete(habit),

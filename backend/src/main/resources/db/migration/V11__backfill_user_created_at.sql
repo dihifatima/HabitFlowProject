@@ -1,0 +1,1 @@
+UPDATE public._user SET created_at = now() WHERE created_at IS NULL;

@@ -14,6 +14,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.MvcRequestMatcher;
@@ -57,11 +58,17 @@ public class SecurityConfig {
                         mvc.pattern(HttpMethod.POST, "/api/client/habits"),
                         mvc.pattern(HttpMethod.POST, "/api/client/habits/{id}/goals"),
                         mvc.pattern(HttpMethod.POST, "/api/client/habits/{id}/records"),
+                        mvc.pattern(HttpMethod.POST, "/api/client/habits/{habitId}/reminders"),
+                        mvc.pattern(HttpMethod.POST, "/api/notifications/tokens"),
+                        mvc.pattern(HttpMethod.POST, "/api/notifications/test"),
                         mvc.pattern(HttpMethod.POST, "/api/client/categories"),
                         mvc.pattern(HttpMethod.POST, "/api/admin/categories"),
                         mvc.pattern(HttpMethod.PUT, "/api/client/habits/{id}"),
                         mvc.pattern(HttpMethod.PUT, "/api/client/goals/{id}"),
                         mvc.pattern(HttpMethod.PUT, "/api/client/records/{id}"),
+                        mvc.pattern(HttpMethod.PUT, "/api/client/habits/{habitId}/reminders/{reminderId}"),
+                        mvc.pattern(HttpMethod.PUT, "/api/notifications/preferences"),
+                        mvc.pattern(HttpMethod.PUT, "/api/admin/clients/{id}/roles"),
                         mvc.pattern(HttpMethod.PUT, "/api/client/categories/{id}"),
                         mvc.pattern(HttpMethod.PUT, "/api/admin/categories/{id}"),
                         mvc.pattern(HttpMethod.PUT, "/client/profile"),
@@ -71,9 +78,13 @@ public class SecurityConfig {
                         mvc.pattern(HttpMethod.PATCH, "/api/admin/clients/{id}/block"),
                         mvc.pattern(HttpMethod.PATCH, "/api/admin/clients/{id}/unblock"),
                         mvc.pattern(HttpMethod.PATCH, "/api/notifications/{id}/read"),
+                        mvc.pattern(HttpMethod.PATCH, "/api/notifications/read-all"),
+                        mvc.pattern(HttpMethod.PATCH, "/api/client/habits/{habitId}/reminders/{reminderId}/enabled"),
                         mvc.pattern(HttpMethod.DELETE, "/api/client/habits/{id}"),
                         mvc.pattern(HttpMethod.DELETE, "/api/client/goals/{id}"),
                         mvc.pattern(HttpMethod.DELETE, "/api/client/records/{id}"),
+                        mvc.pattern(HttpMethod.DELETE, "/api/client/habits/{habitId}/reminders/{reminderId}"),
+                        mvc.pattern(HttpMethod.DELETE, "/api/notifications/{id}"),
                         mvc.pattern(HttpMethod.DELETE, "/api/client/categories/{id}"),
                         mvc.pattern(HttpMethod.DELETE, "/api/admin/categories/{id}"),
                         mvc.pattern(HttpMethod.DELETE, "/api/admin/clients/{id}"),
@@ -105,10 +116,17 @@ public class SecurityConfig {
 
 
                                         ).permitAll()
-                                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                                        .requestMatchers("/api/admin/**")
+                                        .access((authentication, context) -> new AuthorizationDecision(
+                                                authentication.get().getPrincipal() instanceof UserDetails user
+                                                        && user.isEnabled()
+                                                        && user.isAccountNonLocked()
+                                                        && user.getAuthorities().stream()
+                                                        .anyMatch(authority -> "ADMIN".equals(authority.getAuthority()))))
                                         .requestMatchers("/api/client/habits", "/api/client/habits/**",
                                                 "/api/client/goals", "/api/client/goals/**",
                                                 "/api/client/records", "/api/client/records/**",
+                                                "/api/client/progress/**", "/api/notifications", "/api/notifications/**",
                                                 "/api/client/categories", "/api/client/categories/**")
                                         .access((authentication, context) -> new AuthorizationDecision(
                                                 authentication.get().getPrincipal() instanceof Client client

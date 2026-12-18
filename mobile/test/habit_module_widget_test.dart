@@ -859,7 +859,8 @@ Future<(ProviderContainer, TestAdapter)> _mount(
       '/auth/me' || '/client/profile' => jsonBody(account),
       '/auth/logout' => emptyBody(),
       '/auth/login' => login ?? authResponse(accessPair),
-      '/api/notifications/unread-count' || '/api/notifications' => jsonBody([]),
+      '/api/notifications/unread/count' => jsonBody({'count': 0}),
+      '/api/notifications' => jsonBody([]),
       _ => reply(request),
     },
   );

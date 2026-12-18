@@ -301,6 +301,141 @@ class HabitsPostgresTest {
     }
 
     @Test
+    void exposesProgressFromPostgresOnlyToAnActiveClient() throws Exception {
+        UUID habitId = createHabit(ownerAccess, "Suivi personnel", commonId);
+        createRecord(habitId, START);
+        String progress = "/api/client/progress";
+        send(get(progress + "/dashboard").param("asOf", START.toString()), ownerAccess, null)
+                .andExpect(status().isOk());
+        send(get(progress + "/dashboard").param("period", "invalid"), ownerAccess, null)
+                .andExpect(status().isBadRequest());
+        send(get(progress + "/history"), ownerAccess, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        send(get(progress + "/history"), otherAccess, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        send(get(progress + "/badges"), ownerAccess, null).andExpect(status().isOk());
+        send(get(progress + "/dashboard"), adminAccess(), null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void filtersProgressHistoryAndPersistsEachEarnedBadgeOnce() throws Exception {
+        UUID habitId = createHabit(ownerAccess, "Atteindre un objectif", commonId);
+        LocalDate nextDay = START.plusDays(1);
+        send(post(RECORDS, habitId), ownerAccess, recordRequest(START, "20", UUID.randomUUID()))
+                .andExpect(status().isCreated());
+        createRecord(habitId, nextDay);
+        String progress = "/api/client/progress";
+        send(get(progress + "/history").param("habitId", habitId.toString())
+                        .param("from", START.toString()).param("to", START.toString()), ownerAccess, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].habitId").value(habitId.toString()))
+                .andExpect(jsonPath("$.items[0].date").value(START.toString()))
+                .andExpect(jsonPath("$.days[0].status").value("SUCCESS"));
+        send(get(progress + "/badges").param("asOf", nextDay.toString()), ownerAccess, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bestStreak").value(1))
+                .andExpect(jsonPath("$.newBadges[0].code").value("FIRST_STEP"))
+                .andExpect(jsonPath("$.newBadges[0].awardedOn").value(nextDay.toString()))
+                .andExpect(jsonPath("$.badges[1].obtained").value(false));
+        send(get(progress + "/badges").param("asOf", nextDay.toString()), ownerAccess, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.newBadges").isEmpty())
+                .andExpect(jsonPath("$.badges[0].obtained").value(true));
+        assertThat(database.queryForObject("select count(*) from user_badge where user_id = ?",
+                Integer.class, owner.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsInvalidProgressPaginationDateRangesAndFutureDates() throws Exception {
+        String history = "/api/client/progress/history";
+        send(get(history).param("page", "-1"), ownerAccess, null).andExpect(status().isBadRequest());
+        send(get(history).param("size", "0"), ownerAccess, null).andExpect(status().isBadRequest());
+        send(get(history).param("size", "201"), ownerAccess, null).andExpect(status().isBadRequest());
+        send(get(history).param("from", START.plusDays(1).toString()).param("to", START.toString()),
+                ownerAccess, null).andExpect(status().isBadRequest());
+        send(get("/api/client/progress/badges").param("asOf", LocalDate.now().plusDays(7).toString()),
+                ownerAccess, null).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void managesRemindersOnlyForTheHabitOwnerAndRejectsDuplicateSchedules() throws Exception {
+        UUID habitId = createHabit(ownerAccess, "Rappels personnels", commonId);
+        String reminders = HABITS + "/" + habitId + "/reminders";
+        var original = Map.of("reminderTime", "06:45:27", "daysOfWeek", List.of("FRIDAY", "MONDAY"),
+                "timeZone", "UTC", "enabled", false);
+        JsonNode created = read(send(post(reminders), ownerAccess, original)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.daysOfWeek[0]").value("MONDAY"))
+                .andExpect(jsonPath("$.reminderTime").value("06:45:00"))
+                .andExpect(jsonPath("$.enabled").value(false)).andReturn());
+        String reminder = reminders + "/" + created.path("id").asText();
+        send(get(reminders), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(created.path("id").asText()));
+        send(get(reminder), otherAccess, null).andExpect(status().isNotFound());
+        send(post(reminders), ownerAccess, original).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("REMINDER_CONFLICT"));
+        send(post(reminders), ownerAccess, Map.of("reminderTime", "06:45", "daysOfWeek", List.of(),
+                "timeZone", "UTC")).andExpect(status().isBadRequest());
+        var updated = Map.of("reminderTime", "07:30", "daysOfWeek", List.of("WEDNESDAY"),
+                "timeZone", "Europe/Paris", "enabled", false);
+        send(put(reminder), ownerAccess, updated).andExpect(status().isOk())
+                .andExpect(jsonPath("$.timeZone").value("Europe/Paris"));
+        send(patch(reminder + "/enabled"), ownerAccess, Map.of("enabled", true)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true));
+        send(delete(reminder), ownerAccess, null).andExpect(status().isNoContent());
+        send(get(reminder), ownerAccess, null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("REMINDER_NOT_FOUND"));
+    }
+
+    @Test
+    void disabledPushStillCreatesAnInboxItemThatOnlyItsOwnerCanReadAndDelete() throws Exception {
+        String inbox = "/api/notifications";
+        String prefs = inbox + "/preferences";
+        send(put(prefs), ownerAccess, Map.of("notificationsEnabled", false,
+                "notificationFrequency", "DAILY_SUMMARY")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.notificationsEnabled").value(false));
+        send(get(prefs), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.notificationFrequency").value("DAILY_SUMMARY"));
+        JsonNode sent = read(send(post(inbox + "/test"), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pushStatus").value("SKIPPED_BY_PREFERENCE")).andReturn());
+        long id = sent.path("notificationId").asLong();
+        send(get(inbox + "/paged").param("size", "1"), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(id));
+        send(get(inbox + "/unread/count"), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1));
+        send(get(inbox + "/{id}", id), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(false));
+        send(get(inbox + "/{id}", id), otherAccess, null).andExpect(status().isNotFound());
+        send(delete(inbox + "/{id}", id), otherAccess, null).andExpect(status().isNotFound());
+        send(patch(inbox + "/read-all"), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.updated").value(1));
+        send(get(inbox + "/unread/count"), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(0));
+        send(delete(inbox + "/{id}", id), ownerAccess, null).andExpect(status().isNoContent());
+        send(get(inbox + "/{id}", id), ownerAccess, null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void restrictsRoleManagementToAdminsAndRejectsUnknownRoles() throws Exception {
+        String admin = adminAccess();
+        String client = "/api/admin/clients/" + owner.getId();
+        var newRoles = Map.of("roles", List.of("CLIENT", "ADMIN"));
+        send(get("/api/admin/roles"), ownerAccess, null).andExpect(status().isForbidden());
+        send(put(client + "/roles"), ownerAccess, newRoles).andExpect(status().isForbidden());
+        send(get("/api/admin/roles"), admin, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("ADMIN"))
+                .andExpect(jsonPath("$[0].permissions").isNotEmpty());
+        send(put(client + "/roles"), admin, Map.of("roles", List.of("UNKNOWN"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("INVALID_ROLE_ASSIGNMENT"));
+        send(put(client + "/roles"), admin, newRoles).andExpect(status().isOk());
+        send(get(client), admin, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles.length()").value(2));
+        send(get("/api/admin/stats"), ownerAccess, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.registrationsLast7Days.length()").value(7));
+    }
+
+    @Test
     @Transactional
     void persistedIdentityStaysStableAcrossProxiesAndProfileChanges() {
         var notification = entities.find(Notification.class, insertNotification(owner));
@@ -331,12 +466,10 @@ class HabitsPostgresTest {
     }
 
     private Long insertNotification(Client client) {
-        // V1 conserve le dépôt suivi obligatoire des notifications historiques.
-        Long trackedRepoId = database.queryForObject(
-                "insert into tracked_repository (client_id) values (?) returning id", Long.class, client.getId());
         return database.queryForObject("""
-                insert into notification (client_id, tracked_repo_id, read) values (?, ?, false) returning id
-                """, Long.class, client.getId(), trackedRepoId);
+                insert into notification (client_id, title, body, read)
+                values (?, 'Rappel de test', 'Vérifier la boîte de réception', false) returning id
+                """, Long.class, client.getId());
     }
 
     private void assertIdentity(Object persisted, Object proxy, Object differentId,
@@ -1372,7 +1505,9 @@ class HabitsPostgresTest {
                 LocalDate.class, replacement)).isNull();
         assertThat(database.queryForObject("select version from flyway_schema_history where version = '5' and success",
                 String.class)).isEqualTo("5");
-        assertThat(Flyway.configure().dataSource(upgrade).load().migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(Flyway.configure().dataSource(upgrade).target("6").load().migrate().migrationsExecuted)
+                .isEqualTo(1);
+        assertThat(Flyway.configure().dataSource(upgrade).load().migrate().migrationsExecuted).isEqualTo(6);
         assertThat(upgradedDatabase.update("""
                 insert into habit_record (habit_id, record_date, quantity, client_key)
                 values (?, '2026-11-20', 1.25, ?)

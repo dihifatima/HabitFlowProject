@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/notifications/data/notifications_api.dart';
 
-enum AccountDestination { habits, profile, notifications }
+enum AccountDestination { habits, profile, notifications, progress }
 
 class AccountNavigation extends ConsumerWidget {
   const AccountNavigation({super.key, required this.selected});
@@ -23,6 +23,7 @@ class AccountNavigation extends ConsumerWidget {
             AccountDestination.habits => '/habitudes',
             AccountDestination.profile => '/profil',
             AccountDestination.notifications => '/notifications',
+            AccountDestination.progress => '/bilan',
           }),
       destinations: [
         const NavigationDestination(
@@ -44,6 +45,11 @@ class AccountNavigation extends ConsumerWidget {
           tooltip: unread == 0
               ? 'Notifications'
               : 'Notifications non lues · $unread',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.insights_outlined),
+          selectedIcon: Icon(Icons.insights),
+          label: 'Bilan',
         ),
       ],
     );

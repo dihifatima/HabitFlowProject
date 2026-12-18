@@ -20,6 +20,10 @@ services:
       - .env
     environment:
       - SPRING_PROFILES_ACTIVE=prod
+      - FIREBASE_ENABLED=${FIREBASE_ENABLED:-true}
+      - FIREBASE_CREDENTIALS_PATH=${FIREBASE_CREDENTIALS_PATH:-/app/secrets/firebase-service-account.json}
+    volumes:
+      - ./firebase-service-account.json:/app/secrets/firebase-service-account.json:ro
     mem_limit: 512m
     restart: unless-stopped
     depends_on:

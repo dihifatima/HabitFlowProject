@@ -13,7 +13,7 @@ class AdminProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AdminScaffold(
-      index: 2,
+      index: 3,
       title: 'Mon profil',
       subtitle: 'Compte et préférences personnelles.',
       children: ref

@@ -11,6 +11,7 @@ import org.emsi.HabitFlowProject.enumeration.ClientStatus;
 import org.emsi.HabitFlowProject.exception.ClientNotFoundException;
 import org.emsi.HabitFlowProject.exception.ClientStatusException;
 import org.emsi.HabitFlowProject.repo.ClientRepo;
+import org.emsi.HabitFlowProject.role.Role;
 import org.emsi.HabitFlowProject.service.facade.AdminClientService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +48,12 @@ public class AdminClientServiceImpl implements AdminClientService {
                 result.getSize(),
                 result.getTotalElements(),
                 result.getTotalPages());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminClientResponse getClient(Long id) {
+        return toResponse(findClient(id));
     }
 
     @Override
@@ -119,6 +127,9 @@ public class AdminClientServiceImpl implements AdminClientService {
                 .email(c.getEmail())
                 .enabled(c.isEnabled())
                 .status(c.getStatus() == null ? ClientStatus.ACTIVE : c.getStatus())
+                .roles(c.getRoles() == null ? List.of() : c.getRoles().stream().map(Role::getName).toList())
+                .createdAt(c.getCreatedAt())
+                .lastActiveAt(c.getLastActiveAt())
                 .blockedAt(c.getBlockedAt())
                 .blockReason(c.getBlockReason())
                 .archivedAt(c.getArchivedAt())
