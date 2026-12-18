@@ -207,15 +207,18 @@ class _NotificationTile extends StatelessWidget {
         ),
         // MODIFIÉ : titre et contenu réels de la notification
         title: Text(
-          entry.title.isEmpty ? 'Notification' : entry.title,
-          style: entry.read ? null : const TextStyle(fontWeight: FontWeight.w700),
+          entry.title.isEmpty
+              ? (entry.read ? 'Notification lue' : 'Notification non lue')
+              : entry.title,
+          style: entry.read
+              ? null
+              : const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (entry.body.isNotEmpty) Text(entry.body),
-            if (dateLabel != null)
-              Text(dateLabel, style: textTheme.bodySmall),
+            if (dateLabel != null) Text(dateLabel, style: textTheme.bodySmall),
           ],
         ),
         trailing: pending

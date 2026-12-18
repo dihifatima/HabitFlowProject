@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,10 +75,12 @@ class PushService {
         debugPrint('PUSH UNREGISTER ERROR: $e');
       }
     }
-    try {
-      await FirebaseMessaging.instance.deleteToken();
-    } on Object catch (e) {
-      debugPrint('PUSH DELETE TOKEN ERROR: $e');
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } on Object catch (e) {
+        debugPrint('PUSH DELETE TOKEN ERROR: $e');
+      }
     }
   }
 
@@ -86,11 +89,7 @@ class PushService {
     _refresh?.cancel();
   }
 
-  Future<void> _send(String method, String token) =>
-      _ref.read(authenticatedApiProvider).request<void>(
-        method,
-        _path,
-        body: {'token': token},
-        decode: (_) {},
-      );
+  Future<void> _send(String method, String token) => _ref
+      .read(authenticatedApiProvider)
+      .request<void>(method, _path, body: {'token': token}, decode: (_) {});
 }

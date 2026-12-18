@@ -88,10 +88,7 @@ final _timePattern = RegExp(
 TimeOfDay parseReminderTime(Object? value) {
   final match = value is String ? _timePattern.firstMatch(value) : null;
   if (match == null) throw const FormatException('Heure invalide');
-  return TimeOfDay(
-    hour: int.parse(match[1]!),
-    minute: int.parse(match[2]!),
-  );
+  return TimeOfDay(hour: int.parse(match[1]!), minute: int.parse(match[2]!));
 }
 
 String formatApiTime(TimeOfDay time) =>

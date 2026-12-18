@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -28,6 +29,10 @@ public interface ClientRepo extends JpaRepository<Client,Long> {
     Page<Client> search(@Param("status") ClientStatus status,
                         @Param("search") String search,
                         Pageable pageable);
+
+    long countByStatus(ClientStatus status);
+    long countByCreatedAtGreaterThanEqual(LocalDateTime from);
+    long countByCreatedAtBetween(LocalDateTime from, LocalDateTime to);
 
     // AJOUT (US 6.6) : clients actifs qui ont choisi un résumé (quotidien ou hebdomadaire)
     @Query("""

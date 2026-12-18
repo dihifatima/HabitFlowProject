@@ -15,4 +15,5 @@ CREATE INDEX IF NOT EXISTS idx_notification_client_read_created
 -- (Utilise "NotificationPushToken" entre guillemets si la table respecte la casse exacte,
 -- ou notification_push_token si SpringPhysicalNamingStrategy l'a passée en snake_case)
 ALTER TABLE notification_push_token
-    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP;
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP,
+    ALTER COLUMN expo_push_token TYPE VARCHAR(512);

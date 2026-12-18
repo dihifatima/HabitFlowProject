@@ -7,9 +7,10 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.emsi.HabitFlowProject.enumeration.PushStatus;
-;
-import java.time.LocalDateTime
+
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.UUID;
 
 @Entity
 @Getter
@@ -42,9 +43,14 @@ public class Notification {
     @Column(name = "push_status", nullable = false, length = 32)
     private PushStatus pushStatus = PushStatus.PENDING;
 
-   @PrePersist
-    protected  void onCreate(){
-       this.createdAt= LocalDateTime.now(ZoneId.systemDefault());
+    @Column(length = 500)
+    private String pushError;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now(ZoneId.systemDefault());
+        }
    }
 
     private LocalDateTime sentAt;

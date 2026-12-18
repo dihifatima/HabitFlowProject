@@ -76,13 +76,13 @@ class ProfilePage extends ConsumerWidget {
               const SizedBox(height: 24),
 
               OutlinedButton.icon(
-  onPressed: () async {
-    await ref.read(pushServiceProvider).unregister();
-    await session.signOut(confirmation: 'Vous êtes déconnecté.');
-  },
-  icon: const Icon(Icons.logout_rounded),
-  label: const Text('Se déconnecter'),
-),
+                onPressed: () async {
+                  await ref.read(pushServiceProvider).unregister();
+                  await session.signOut(confirmation: 'Vous êtes déconnecté.');
+                },
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Se déconnecter'),
+              ),
 
               TextButton(
                 onPressed: () => context.go('/profil/supprimer'),

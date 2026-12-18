@@ -20,13 +20,12 @@ class RemindersApi {
     decode: (data) => List.unmodifiable((data as List).map(Reminder.fromJson)),
   );
 
-  Future<Reminder> create(String habitId, ReminderDraft draft) =>
-      _api.request(
-        'POST',
-        _collection(habitId),
-        body: draft.toJson(),
-        decode: Reminder.fromJson,
-      );
+  Future<Reminder> create(String habitId, ReminderDraft draft) => _api.request(
+    'POST',
+    _collection(habitId),
+    body: draft.toJson(),
+    decode: Reminder.fromJson,
+  );
 
   Future<Reminder> update(String habitId, String id, ReminderDraft draft) =>
       _api.request(
@@ -59,7 +58,10 @@ class RemindersApi {
 
   String _item(String habitId, String id) {
     if (!isHabitUuid(id)) {
-      throw const ApiFailure('Identifiant de rappel invalide.', statusCode: 400);
+      throw const ApiFailure(
+        'Identifiant de rappel invalide.',
+        statusCode: 400,
+      );
     }
     return '${_collection(habitId)}/$id';
   }

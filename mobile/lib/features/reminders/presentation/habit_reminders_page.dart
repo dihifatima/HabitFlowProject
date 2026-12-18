@@ -63,9 +63,7 @@ class _HabitRemindersPageState extends ConsumerState<HabitRemindersPage> {
     if (!accepted || !mounted || !_pending.add(reminder.id)) return;
     setState(() {});
     try {
-      await ref
-          .read(remindersApiProvider)
-          .delete(widget.habitId, reminder.id);
+      await ref.read(remindersApiProvider).delete(widget.habitId, reminder.id);
       if (!mounted) return;
       ref.invalidate(habitRemindersProvider(widget.habitId));
       showConfirmation(context, 'Rappel supprimé.');
@@ -155,7 +153,9 @@ class _HabitRemindersPageState extends ConsumerState<HabitRemindersPage> {
         FilledButton.icon(
           onPressed: archived || full
               ? null
-              : () => context.push('/habitudes/${widget.habitId}/rappels/nouveau'),
+              : () => context.push(
+                  '/habitudes/${widget.habitId}/rappels/nouveau',
+                ),
           icon: const Icon(Icons.add_alarm_rounded),
           label: const Text('Ajouter un rappel'),
         ),

@@ -42,9 +42,8 @@ final activeHabitsProvider = FutureProvider.autoDispose<List<Habit>>((
 /// Fuseau IANA de l'appareil, avec repli sur Africa/Casablanca.
 final deviceTimeZoneProvider = FutureProvider<String>((ref) async {
   try {
-    // Selon la version du package : String (<= 4.x) ou objet avec `identifier` (5.x).
-    final Object? local = await FlutterTimezone.getLocalTimezone();
-    final id = local is String ? local : (local as dynamic).identifier as String;
+    final local = await FlutterTimezone.getLocalTimezone();
+    final id = local.identifier;
     if (id.trim().isNotEmpty) return id.trim();
   } on Object {
     // On retombe sur le fuseau par défaut.

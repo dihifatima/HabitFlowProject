@@ -301,6 +301,23 @@ class HabitsPostgresTest {
     }
 
     @Test
+    void exposesProgressFromPostgresOnlyToAnActiveClient() throws Exception {
+        UUID habitId = createHabit(ownerAccess, "Suivi personnel", commonId);
+        createRecord(habitId, START);
+        String progress = "/api/client/progress";
+        send(get(progress + "/dashboard").param("asOf", START.toString()), ownerAccess, null)
+                .andExpect(status().isOk());
+        send(get(progress + "/dashboard").param("period", "invalid"), ownerAccess, null)
+                .andExpect(status().isBadRequest());
+        send(get(progress + "/history"), ownerAccess, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        send(get(progress + "/history"), otherAccess, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        send(get(progress + "/badges"), ownerAccess, null).andExpect(status().isOk());
+        send(get(progress + "/dashboard"), adminAccess(), null).andExpect(status().isForbidden());
+    }
+
+    @Test
     @Transactional
     void persistedIdentityStaysStableAcrossProxiesAndProfileChanges() {
         var notification = entities.find(Notification.class, insertNotification(owner));
@@ -331,12 +348,10 @@ class HabitsPostgresTest {
     }
 
     private Long insertNotification(Client client) {
-        // V1 conserve le dépôt suivi obligatoire des notifications historiques.
-        Long trackedRepoId = database.queryForObject(
-                "insert into tracked_repository (client_id) values (?) returning id", Long.class, client.getId());
         return database.queryForObject("""
-                insert into notification (client_id, tracked_repo_id, read) values (?, ?, false) returning id
-                """, Long.class, client.getId(), trackedRepoId);
+                insert into notification (client_id, title, body, read)
+                values (?, 'Rappel de test', 'Vérifier la boîte de réception', false) returning id
+                """, Long.class, client.getId());
     }
 
     private void assertIdentity(Object persisted, Object proxy, Object differentId,
@@ -1372,7 +1387,9 @@ class HabitsPostgresTest {
                 LocalDate.class, replacement)).isNull();
         assertThat(database.queryForObject("select version from flyway_schema_history where version = '5' and success",
                 String.class)).isEqualTo("5");
-        assertThat(Flyway.configure().dataSource(upgrade).load().migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(Flyway.configure().dataSource(upgrade).target("6").load().migrate().migrationsExecuted)
+                .isEqualTo(1);
+        assertThat(Flyway.configure().dataSource(upgrade).load().migrate().migrationsExecuted).isEqualTo(6);
         assertThat(upgradedDatabase.update("""
                 insert into habit_record (habit_id, record_date, quantity, client_key)
                 values (?, '2026-11-20', 1.25, ?)

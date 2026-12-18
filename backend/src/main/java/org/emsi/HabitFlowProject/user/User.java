@@ -22,8 +22,10 @@
     import java.util.Collection;
     import java.util.List;
     import java.util.stream.Collectors;
+    import jakarta.persistence.EntityListeners;
+    import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-
+    @EntityListeners(AuditingEntityListener.class)
     @Entity
     @Getter
     @Setter

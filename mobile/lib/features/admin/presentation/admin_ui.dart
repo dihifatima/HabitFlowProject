@@ -6,12 +6,12 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/ui/account_ui.dart';
 import '../../authentication/application/session_controller.dart';
 
-const ink = Color(0xFF152C36);
-const action = Color(0xFF153C4C);
-const mist = Color(0xFFE6EFF1);
-const background = Color(0xFFF2F6F6);
-const line = Color(0xFFDCE6E8);
-const muted = Color(0xFF5F7178);
+const ink = Color(0xFF1E293B);
+const action = Color(0xFF254E91);
+const mist = Color(0xFFE6EDF8);
+const background = Color(0xFFF8FAFC);
+const line = Color(0xFFDCE3ED);
+const muted = Color(0xFF64748B);
 
 Future<bool> confirm(BuildContext context, String title, String yes) async =>
     await showDialog<bool>(
@@ -53,12 +53,14 @@ Future<void> runAdminAction(
 class AdminScaffold extends ConsumerWidget {
   const AdminScaffold({
     super.key,
+    this.backTo = '/admin/tableau',
     required this.index,
     required this.title,
     required this.subtitle,
     required this.children,
   });
 
+  final String backTo;
   final int index;
   final String title;
   final String subtitle;
@@ -101,7 +103,7 @@ class AdminScaffold extends ConsumerWidget {
                 alignment: Alignment.centerLeft,
                 child: IconButton(
                   tooltip: 'Retour',
-                  onPressed: () => context.go('/admin/comptes'),
+                  onPressed: () => context.go(backTo),
                   icon: const Icon(Icons.chevron_left, color: ink),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white,
@@ -195,23 +197,29 @@ class _AdminNav extends StatelessWidget {
             children: [
               item(
                 0,
-                Icons.person_outline,
+                Icons.dashboard_outlined,
+                'Tableau',
+                () => context.go('/admin/tableau'),
+              ),
+              item(
+                1,
+                Icons.people_outline,
                 'Comptes',
                 () => context.go('/admin/comptes'),
               ),
               item(
-                1,
+                2,
                 Icons.format_list_bulleted,
                 'Référentiel',
                 () => context.go('/admin/categories'),
               ),
               item(
-                2,
+                3,
                 Icons.account_circle_outlined,
                 'Profil',
                 () => context.go('/profil'),
               ),
-              item(3, Icons.chevron_left, 'Quitter', onQuit),
+              item(4, Icons.chevron_left, 'Quitter', onQuit),
             ],
           ),
         ),

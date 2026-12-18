@@ -12,6 +12,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -198,6 +199,12 @@ public class GlobalExceptionHandler {
                         .build());
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).headers(ex.getHeaders())
+                .body(Map.of("message", ex.getBody().getDetail()));
+    }
+
     // Handler générique : doit rester le dernier "catch-all".
     // La trace complète va dans les logs serveur, jamais dans la réponse HTTP.
     @ExceptionHandler(Exception.class)
@@ -257,6 +264,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "CATEGORY_IN_USE", "message", ex.getMessage()));
     }
+    @ExceptionHandler(RoleAssignmentException.class)
+    public ResponseEntity<Map<String, Object>> handleRoleAssignment(RoleAssignmentException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "INVALID_ROLE_ASSIGNMENT", "message", ex.getMessage()));
+    }
+
     @ExceptionHandler(ReminderNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleReminderNotFound(ReminderNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)

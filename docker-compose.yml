@@ -10,25 +10,25 @@ services:
       - "127.0.0.1:8025:8025"
 
   app:
-      build:
-        context: ./backend
-        dockerfile: Dockerfile
-      container_name: backend_habitFlow
-      ports:
-        - "127.0.0.1:8080:8080"
-      env_file:
-        - .env
-      environment:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend_habitFlow
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
       - SPRING_PROFILES_ACTIVE=prod
       - FIREBASE_ENABLED=${FIREBASE_ENABLED:-true}
       - FIREBASE_CREDENTIALS_PATH=${FIREBASE_CREDENTIALS_PATH:-/app/secrets/firebase-service-account.json}
-      volumes:
+    volumes:
       - ./firebase-service-account.json:/app/secrets/firebase-service-account.json:ro
-      mem_limit: 512m
-      restart: unless-stopped
-      depends_on:
-        postgres-db:
-          condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on:
+      postgres-db:
+        condition: service_healthy
 
   postgres-db:
     image: postgres:15          # gardé en 15 : les données existantes de ./backup/data sont au format 15
