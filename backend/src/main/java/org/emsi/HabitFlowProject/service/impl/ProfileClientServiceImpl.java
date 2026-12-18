@@ -148,7 +148,8 @@ public class ProfileClientServiceImpl implements ClientService {
             builder.profilePicture(client.getProfilePicture())
 
                     .notificationEnabled(client.isNotificationsEnabled())
-                    .notificationFrequency(client.getNotificationFrequency().name())
+                    .notificationFrequency(java.util.Objects.requireNonNullElse(
+                            client.getNotificationFrequency(), NotificationFrequency.REALTIME).name())
                     .onboardingCompleted(client.isOnboardingCompleted());
         }
 

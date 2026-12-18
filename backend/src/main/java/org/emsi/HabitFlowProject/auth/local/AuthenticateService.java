@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -41,7 +42,7 @@ public class AuthenticateService {
     private final EmailService emailService;
     private final AuthenticationManager authenticationManager;
 
-    @Transactional
+    @Transactional(rollbackFor = MessagingException.class)
     public MessageResponse register(RegistrationRequest request) throws MessagingException {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new EmailAlreadyExistsException(request.getEmail());
@@ -122,12 +123,13 @@ public class AuthenticateService {
         return authTokenService.refresh(request);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = MessagingException.class, noRollbackFor = TokenExpiredException.class)
     public void activateAccount(String token) throws MessagingException {
         Token savedToken = tokenRepository.findByToken(token)
                 .orElseThrow(() -> new InvalidTokenException("Invalid activation token"));
 
-        if (LocalDateTime.now().isAfter(savedToken.getExpiredAt())) {
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        if (now.isAfter(savedToken.getExpiredAt())) {
             emailService.sendValidationEmail(savedToken.getUser());
             throw new TokenExpiredException("Activation token has expired. A new token has been sent!");
         }
@@ -137,7 +139,7 @@ public class AuthenticateService {
 
         user.setEnabled(true);
         userRepository.save(user);
-        savedToken.setValidateAt(LocalDateTime.now());
+        savedToken.setValidateAt(now);
         tokenRepository.save(savedToken);
     }
 
@@ -161,7 +163,7 @@ public class AuthenticateService {
                 .build();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = MessagingException.class)
     public MessageResponse forgotPassword(ForgotPasswordRequest request) throws MessagingException {
         var userOptional = userRepository.findByEmail(request.getEmail());
         MessageResponse genericResponse = new MessageResponse("If this email exists, a reset code has been sent");
@@ -172,11 +174,12 @@ public class AuthenticateService {
 
         User user = userOptional.get();
         String resetCode = emailService.generateActiveCode(6);
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
 
         Token resetToken = Token.builder()
                 .token(resetCode)
-                .createAt(LocalDateTime.now())
-                .expiredAt(LocalDateTime.now().plusMinutes(15))
+                .createAt(now)
+                .expiredAt(now.plusMinutes(15))
                 .expired(false)
                 .revoked(false)
                 .user(user)
@@ -193,7 +196,8 @@ public class AuthenticateService {
         Token savedToken = tokenRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new InvalidTokenException("Invalid reset code"));
 
-        if (savedToken.getExpiredAt().isBefore(LocalDateTime.now())) {
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        if (savedToken.getExpiredAt().isBefore(now)) {
             throw new TokenExpiredException("Reset code has expired. Please request a new one.");
         }
 
@@ -207,7 +211,7 @@ public class AuthenticateService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 
-        savedToken.setValidateAt(LocalDateTime.now());
+        savedToken.setValidateAt(now);
         savedToken.setRevoked(true);
         tokenRepository.save(savedToken);
 

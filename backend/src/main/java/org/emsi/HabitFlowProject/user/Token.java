@@ -4,13 +4,15 @@ package org.emsi.HabitFlowProject.user;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
 
 import java.time.LocalDateTime;
 
-@Data
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
@@ -34,4 +36,16 @@ public class Token {
     private User user;
     // → Each token belongs to one user
     // → Creates "user_id" foreign key column in token table
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        return other instanceof Token entity && getId() != null && getId().equals(entity.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return Token.class.hashCode();
+    }
 }

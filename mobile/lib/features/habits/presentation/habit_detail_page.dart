@@ -7,8 +7,12 @@ import '../../../core/ui/account_ui.dart';
 import '../../../core/ui/habit_module_ui.dart';
 import '../../categories/presentation/category_icon_picker.dart';
 import '../application/habits_providers.dart';
+import '../application/habit_tracking_providers.dart';
 import '../data/habit.dart';
 import '../data/habits_api.dart';
+import 'habit_goals_page.dart';
+import 'habit_record_form.dart';
+import 'habit_records_page.dart';
 
 class HabitDetailPage extends ConsumerStatefulWidget {
   const HabitDetailPage({super.key, required this.habitId});
@@ -28,7 +32,7 @@ class _HabitDetailPageState extends ConsumerState<HabitDetailPage> {
       context,
       title: 'Supprimer cette habitude ?',
       message:
-          '« ${habit.title} » et sa cible seront supprimées définitivement.',
+          '« ${habit.title} », ses cibles et ses réalisations seront supprimées définitivement.',
     );
     if (!accepted || !mounted || _deleting) return;
     setState(() {
@@ -79,7 +83,7 @@ class _HabitDetailPageState extends ConsumerState<HabitDetailPage> {
           subtitle: '${habit.category.name} · ${habit.frequency.label}',
         ),
         const SizedBox(height: 16),
-        _GoalCard(habit: habit),
+        _HabitTracking(habit: habit),
         const SizedBox(height: 14),
         Card(
           child: Padding(
@@ -158,15 +162,78 @@ class _HabitDetailPageState extends ConsumerState<HabitDetailPage> {
   }
 }
 
-class _GoalCard extends StatelessWidget {
-  const _GoalCard({required this.habit});
+class _HabitTracking extends ConsumerWidget {
+  const _HabitTracking({required this.habit});
 
   final Habit habit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(habitCalendarProvider)
+        .when(
+          loading: () => const LoadingView(),
+          error: (error, _) => ModuleError(
+            error,
+            onRetry: () => ref.invalidate(habitCalendarProvider),
+          ),
+          data: (calendar) {
+            final today = calendar.today;
+            final resource = habitProgressProvider((habit: habit, date: today));
+            final archive = habit.archivedOn;
+            final canRecord =
+                !habit.startDate.isAfter(today) &&
+                (archive == null || archive.isAfter(habit.startDate));
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ref
+                    .watch(resource)
+                    .when(
+                      loading: () => const LoadingView(),
+                      error: (error, _) => ModuleError(
+                        error,
+                        onRetry: () => ref.invalidate(resource),
+                      ),
+                      data: (progress) => _progressCard(context, progress),
+                    ),
+                if (canRecord)
+                  FilledButton.icon(
+                    onPressed: () =>
+                        openHabitRecordForm(context, habit, calendar),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Ajouter une réalisation'),
+                  ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          HabitGoalsPage(habit: habit, calendar: calendar),
+                    ),
+                  ),
+                  child: const Text('Objectifs'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          HabitRecordsPage(habit: habit, calendar: calendar),
+                    ),
+                  ),
+                  child: const Text('Historique des saisies'),
+                ),
+              ],
+            );
+          },
+        );
+  }
+
+  Widget _progressCard(BuildContext context, HabitProgress progress) {
     final theme = Theme.of(context);
-    final goal = habit.initialGoal;
+    final goal = progress.goal;
+    final target = goal == null ? null : (goal.target * 1000).round();
+    final total = progress.quantityInThousandths;
+    final daily = habit.frequency == HabitFrequency.daily;
     return Card(
       color: theme.colorScheme.primaryContainer,
       child: Padding(
@@ -174,29 +241,30 @@ class _GoalCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Cible initiale', style: theme.textTheme.titleSmall),
+            Text(
+              daily ? 'Cible aujourd’hui' : 'Cible cette semaine',
+              style: theme.textTheme.titleSmall,
+            ),
             const SizedBox(height: 6),
-            if (goal == null)
-              const Text('Aucune cible disponible.')
+            if (target == null)
+              const Text('Aucune cible applicable.')
             else ...[
               Text(
-                '${_formatQuantity(goal.target)} ${habit.unit}',
+                '${formatHabitQuantity(total / 1000)} / ${formatHabitQuantity(target / 1000)} ${habit.unit}',
                 style: theme.textTheme.headlineMedium,
               ),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: (total / target).clamp(0.0, 1.0)),
+              const SizedBox(height: 6),
               Text(
-                'À partir du ${MaterialLocalizations.of(context).formatMediumDate(goal.validFrom)}',
-                style: theme.textTheme.bodySmall,
+                total >= target
+                    ? '100 % · Objectif atteint'
+                    : '${(100 * total / target).round()} % · Encore ${formatHabitQuantity((target - total) / 1000)} ${habit.unit}',
               ),
             ],
           ],
         ),
       ),
     );
-  }
-
-  String _formatQuantity(num quantity) {
-    return quantity == quantity.round()
-        ? quantity.round().toString()
-        : quantity.toString().replaceFirst('.', ',');
   }
 }

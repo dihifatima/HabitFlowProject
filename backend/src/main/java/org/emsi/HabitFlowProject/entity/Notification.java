@@ -3,16 +3,17 @@ package org.emsi.HabitFlowProject.entity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.emsi.HabitFlowProject.enumeration.PushStatus;
-
-import java.time.LocalDateTime;
-import java.util.UUID;
+;
+import java.time.LocalDateTime
+import java.time.ZoneId;
 
 @Entity
-@Table(name = "notification")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -41,8 +42,10 @@ public class Notification {
     @Column(name = "push_status", nullable = false, length = 32)
     private PushStatus pushStatus = PushStatus.PENDING;
 
-    @Column(name = "push_error", length = 500)
-    private String pushError;
+   @PrePersist
+    protected  void onCreate(){
+       this.createdAt= LocalDateTime.now(ZoneId.systemDefault());
+   }
 
     private LocalDateTime sentAt;
 
@@ -51,8 +54,16 @@ public class Notification {
 
     private LocalDateTime createdAt;
 
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        return other instanceof Notification entity && getId() != null && getId().equals(entity.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return Notification.class.hashCode();
     }
 }

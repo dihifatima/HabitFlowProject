@@ -97,11 +97,15 @@ class ApiFailure implements Exception {
           'Cette catégorie est utilisée par une habitude. Modifiez ou supprimez l’habitude avant de réessayer.',
         (404, 'CATEGORY_NOT_FOUND') => 'Cette catégorie n’est plus disponible.',
         (404, 'HABIT_NOT_FOUND') => 'Cette habitude n’est plus disponible.',
-        (404, 'REMINDER_NOT_FOUND') => 'Ce rappel n’est plus disponible.',
-        (409, 'REMINDER_CONFLICT') =>
-          body['message'] is String
-              ? body['message'] as String
-              : 'Ce rappel est en conflit avec un rappel existant.',
+        (404, 'GOAL_NOT_FOUND') => 'Cette cible n’est plus disponible.',
+        (404, 'RECORD_NOT_FOUND') => 'Cette réalisation n’est plus disponible.',
+        (409, 'GOAL_ALREADY_SCHEDULED') => 'Une cible est déjà programmée.',
+        (409, 'GOAL_NOT_FUTURE') =>
+          'Seule une cible programmée peut être modifiée.',
+        (409, 'GOAL_HISTORICAL') => 'Cette cible est déjà clôturée.',
+        (409, 'HABIT_ARCHIVED') => 'Cette habitude est archivée.',
+        (409, 'RECORD_REPLAY_CONFLICT') =>
+          'Cette saisie a déjà été enregistrée avec d’autres valeurs. Consultez l’historique.',
         (400, _) =>
           _validationMessage(body['validationErrors']) ??
               'Vérifiez les informations saisies puis réessayez.',

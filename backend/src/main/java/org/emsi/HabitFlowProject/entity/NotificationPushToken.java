@@ -7,7 +7,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "NotificationPushToken")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -25,20 +26,16 @@ public class NotificationPushToken {
     private String expoPushToken;
 
     private LocalDateTime registeredAt;
-
-    private LocalDateTime updatedAt;
-
-    @PrePersist
-    protected void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
-        if (this.registeredAt == null) {
-            this.registeredAt = now;
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
         }
-        this.updatedAt = now;
+        return other instanceof NotificationPushToken entity && getId() != null && getId().equals(entity.getId());
     }
 
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+    @Override
+    public int hashCode() {
+        return NotificationPushToken.class.hashCode();
     }
 }

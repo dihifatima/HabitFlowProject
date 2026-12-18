@@ -3,29 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/authenticated_api.dart';
 
 final adminApiProvider = Provider(
-      (ref) => AdminApi(ref.watch(authenticatedApiProvider)),
+  (ref) => AdminApi(ref.watch(authenticatedApiProvider)),
 );
 
 final adminAccountsProvider = FutureProvider.autoDispose((ref) async {
   final api = ref.watch(adminApiProvider);
   final (accounts, active, categories) = await (
-  api.clients(),
-  api.activeCount(),
-  api.categories(),
+    api.clients(),
+    api.activeCount(),
+    api.categories(),
   ).wait;
   return (accounts: accounts, active: active, categories: categories.length);
 });
 
 final adminCategoriesProvider = FutureProvider.autoDispose(
-      (ref) => ref.watch(adminApiProvider).categories(),
+  (ref) => ref.watch(adminApiProvider).categories(),
 );
 
 class AdminAccount {
   AdminAccount.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as int,
-        name = '${json['firstname'] ?? ''} ${json['lastname'] ?? ''}'.trim(),
-        email = json['email'] as String,
-        status = json['status'] as String;
+    : id = json['id'] as int,
+      name = '${json['firstname'] ?? ''} ${json['lastname'] ?? ''}'.trim(),
+      email = json['email'] as String,
+      status = json['status'] as String;
 
   final int id;
   final String name;
@@ -36,9 +36,9 @@ class AdminAccount {
 
 class AdminCategory {
   AdminCategory.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as int,
-        name = json['name'] as String,
-        icon = json['icon'] as String?;
+    : id = json['id'] as int,
+      name = json['name'] as String,
+      icon = json['icon'] as String?;
 
   final int id;
   final String name;

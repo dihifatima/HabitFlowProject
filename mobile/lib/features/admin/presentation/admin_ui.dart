@@ -30,14 +30,14 @@ Future<bool> confirm(BuildContext context, String title, String yes) async =>
         ],
       ),
     ) ??
-        false;
+    false;
 
 Future<void> runAdminAction(
-    BuildContext context,
-    Future<void> Function() run, {
-      required String success,
-      String? conflict,
-    }) async {
+  BuildContext context,
+  Future<void> Function() run, {
+  required String success,
+  String? conflict,
+}) async {
   try {
     await run();
     if (context.mounted) showConfirmation(context, success);
@@ -72,10 +72,7 @@ class AdminScaffold extends ConsumerWidget {
     final base = Theme.of(context);
     return Theme(
       data: base.copyWith(
-        colorScheme: base.colorScheme.copyWith(
-          primary: action,
-          onSurface: ink,
-        ),
+        colorScheme: base.colorScheme.copyWith(primary: action, onSurface: ink),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: action,
@@ -196,12 +193,24 @@ class _AdminNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              item(0, Icons.person_outline, 'Comptes',
-                      () => context.go('/admin/comptes')),
-              item(1, Icons.format_list_bulleted, 'Référentiel',
-                      () => context.go('/admin/categories')),
-              item(2, Icons.account_circle_outlined, 'Profil',
-                      () => context.go('/profil')),
+              item(
+                0,
+                Icons.person_outline,
+                'Comptes',
+                () => context.go('/admin/comptes'),
+              ),
+              item(
+                1,
+                Icons.format_list_bulleted,
+                'Référentiel',
+                () => context.go('/admin/categories'),
+              ),
+              item(
+                2,
+                Icons.account_circle_outlined,
+                'Profil',
+                () => context.go('/profil'),
+              ),
               item(3, Icons.chevron_left, 'Quitter', onQuit),
             ],
           ),

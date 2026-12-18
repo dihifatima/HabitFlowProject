@@ -82,6 +82,52 @@ class HabitGoal {
   final DateTime? validUntil;
 }
 
+class HabitRecord {
+  const HabitRecord({
+    required this.id,
+    required this.recordDate,
+    required this.quantity,
+  });
+
+  factory HabitRecord.fromJson(Object? data) {
+    final json = data as Map<String, Object?>;
+    return HabitRecord(
+      id: _readUuid(json['id']),
+      recordDate: _readDate(json['recordDate']),
+      quantity: json['quantity'] as num,
+    );
+  }
+
+  final String id;
+  final DateTime recordDate;
+  final num quantity;
+}
+
+class HabitRecordPage {
+  const HabitRecordPage({
+    required this.items,
+    required this.page,
+    required this.totalPages,
+  });
+
+  factory HabitRecordPage.fromJson(Object? data) {
+    final json = data as Map<String, Object?>;
+    return HabitRecordPage(
+      items: List.unmodifiable(
+        (json['items'] as List).map(HabitRecord.fromJson),
+      ),
+      page: json['page'] as int,
+      totalPages: json['totalPages'] as int,
+    );
+  }
+
+  final List<HabitRecord> items;
+  final int page;
+  final int totalPages;
+
+  bool get hasMore => page + 1 < totalPages;
+}
+
 class Habit {
   const Habit({
     required this.id,
@@ -202,12 +248,22 @@ String isoHabitDate(DateTime date) =>
 final _decimalInput = RegExp(r'^[0-9]+(?:[,.][0-9]{1,3})?$');
 
 num? parseInitialTarget(String value) {
+  final parsed = parseHabitQuantity(value);
+  return parsed == 0 ? null : parsed;
+}
+
+num? parseHabitQuantity(String value) {
   final text = value.trim();
   if (!_decimalInput.hasMatch(text)) return null;
   final parsed = num.tryParse(text.replaceFirst(',', '.'));
-  if (parsed == null || parsed <= 0 || parsed > 999999999.999) return null;
+  if (parsed == null || parsed > 999999999.999) return null;
   return parsed;
 }
+
+String formatHabitQuantity(num value) => value
+    .toStringAsFixed(3)
+    .replaceFirst(RegExp(r'\.?0+$'), '')
+    .replaceFirst('.', ',');
 
 final _uuid = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
