@@ -57,7 +57,15 @@ try {
 
     $health = Request-Smoke "$management/actuator/health/readiness"
     Assert-Status $health 200 'Readiness'
-    if (($health.Content | ConvertFrom-Json).status -ne 'UP') { throw 'Backend readiness is not UP.' }
+    $healthContent = if ($health.Content -is [byte[]]) {
+        [System.Text.Encoding]::UTF8.GetString($health.Content)
+    } else {
+        [string]$health.Content
+    }
+
+    if (($healthContent | ConvertFrom-Json).status -ne 'UP') {
+        throw 'Backend readiness is not UP.'
+    }
     $openApi = Request-Smoke "$api/api-docs"
     if ($openApi.StatusCode -eq 200) {
         if (!($openApi.Content | ConvertFrom-Json).openapi) { throw 'The OpenAPI document is invalid.' }
