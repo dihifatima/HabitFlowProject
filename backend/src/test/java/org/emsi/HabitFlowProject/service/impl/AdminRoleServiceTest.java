@@ -3,6 +3,7 @@ package org.emsi.HabitFlowProject.impl;
 import org.emsi.HabitFlowProject.auth.local.AuthTokenService;
 import org.emsi.HabitFlowProject.entity.Client;
 import org.emsi.HabitFlowProject.enumeration.ClientStatus;
+import org.emsi.HabitFlowProject.exception.ClientNotFoundException;
 import org.emsi.HabitFlowProject.exception.ClientStatusException;
 import org.emsi.HabitFlowProject.exception.RoleAssignmentException;
 import org.emsi.HabitFlowProject.repo.ClientRepo;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -83,5 +85,26 @@ class AdminRoleServiceTest {
 
         assertThatThrownBy(() -> service.updateRoles(1L, Set.of("CLIENT")))
                 .isInstanceOf(ClientStatusException.class);
+    }
+
+    @Test
+    void canRevokeAdminWhenAnotherAdministratorRemains() {
+        client.setRoles(List.of(TestData.role("ADMIN")));
+        when(userRepository.countByRoles_Name("ADMIN")).thenReturn(2L);
+
+        service.updateRoles(1L, Set.of("CLIENT"));
+
+        assertThat(client.getRoles()).extracting(Role::getName).containsExactly("CLIENT");
+        verify(clientRepository).save(client);
+        verify(authTokenService).revokeAllRefreshTokens(client);
+    }
+
+    @Test
+    void rejectsAMissingClientBeforeResolvingRolesOrRevokingTokens() {
+        when(clientRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateRoles(99L, Set.of("CLIENT")))
+                .isInstanceOf(ClientNotFoundException.class);
+        verifyNoInteractions(roleRepository, authTokenService);
     }
 }
