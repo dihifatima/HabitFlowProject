@@ -1,0 +1,134 @@
+﻿apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hf-alloy
+  namespace: habitflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hf-alloy
+  namespace: habitflow
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hf-alloy
+  namespace: habitflow
+subjects:
+  - kind: ServiceAccount
+    name: hf-alloy
+    namespace: habitflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hf-alloy
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hf-alloy-config
+  namespace: habitflow
+data:
+  config.alloy: |
+    discovery.kubernetes "backend" {
+      role = "pod"
+      namespaces {
+        names = ["habitflow"]
+      }
+      selectors {
+        role = "pod"
+        label = "app=hf-backend"
+      }
+    }
+
+    discovery.relabel "backend" {
+      targets = discovery.kubernetes.backend.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_port_name"]
+        regex = "management"
+        action = "keep"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label = "namespace"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label = "pod"
+      }
+
+      rule {
+        target_label = "app"
+        replacement = "hf-backend"
+      }
+    }
+
+    loki.source.kubernetes "backend" {
+      targets = discovery.relabel.backend.output
+      forward_to = [loki.write.local.receiver]
+    }
+
+    loki.write "local" {
+      endpoint {
+        url = "http://loki:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hf-alloy
+  namespace: habitflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hf-alloy
+  template:
+    metadata:
+      labels:
+        app: hf-alloy
+    spec:
+      serviceAccountName: hf-alloy
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.19.2
+          args:
+            - run
+            - --storage.path=/tmp/alloy-data
+            - /etc/alloy/config.alloy
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+              readOnly: true
+            - name: data
+              mountPath: /tmp/alloy-data
+      volumes:
+        - name: config
+          configMap:
+            name: hf-alloy-config
+        - name: data
+          emptyDir: {}
+
