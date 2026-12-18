@@ -19,6 +19,9 @@ import 'features/habits/presentation/habit_form_page.dart';
 import 'features/habits/presentation/habits_page.dart';
 import 'features/notifications/presentation/notifications_pages.dart';
 import 'features/profile/presentation/profile_pages.dart';
+import 'features/progress/presentation/badges_page.dart';
+import 'features/progress/presentation/history_page.dart';
+import 'features/progress/presentation/stats_page.dart';
 
 final _routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionProvider.notifier);
@@ -44,6 +47,9 @@ final _routerProvider = Provider<GoRouter>((ref) {
 
       // Tableau de bord comme page d'accueil de l'administrateur
       final home = session.isAdmin ? '/admin/tableau' : '/profil';
+
+      // Rediriger l'administrateur hors des pages Bilan
+      if (session.isAdmin && path.startsWith('/bilan')) return home;
 
       if (enteringAccount || path == '/session') {
         return home;
@@ -126,6 +132,22 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/categories',
         builder: (_, _) => const AdminCategoriesPage(),
+      ),
+
+      // Bilan
+      GoRoute(
+        path: '/bilan',
+        builder: (_, _) => const StatsPage(),
+        routes: [
+          GoRoute(
+            path: 'badges',
+            builder: (_, _) => const BadgesPage(),
+          ),
+          GoRoute(
+            path: 'historique',
+            builder: (_, _) => const HistoryPage(),
+          ),
+        ],
       ),
 
       // Profil
