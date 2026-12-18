@@ -6,12 +6,12 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/ui/account_ui.dart';
 import '../../authentication/application/session_controller.dart';
 
-const ink = Color(0xFF152C36);
-const action = Color(0xFF153C4C);
-const mist = Color(0xFFE6EFF1);
-const background = Color(0xFFF2F6F6);
-const line = Color(0xFFDCE6E8);
-const muted = Color(0xFF5F7178);
+const ink = Color(0xFF1E293B);
+const action = Color(0xFF254E91);
+const mist = Color(0xFFE6EDF8);
+const background = Color(0xFFF8FAFC);
+const line = Color(0xFFDCE3ED);
+const muted = Color(0xFF64748B);
 
 Future<bool> confirm(BuildContext context, String title, String yes) async =>
     await showDialog<bool>(

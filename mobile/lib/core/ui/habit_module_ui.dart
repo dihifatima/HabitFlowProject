@@ -6,18 +6,18 @@ import 'account_ui.dart';
 import '../network/api_failure.dart';
 
 ThemeData _moduleTheme(ThemeData theme) {
-  const background = Color(0xFFF2F6F6);
+  const background = Color(0xFFF8FAFC);
   final colors = theme.colorScheme.copyWith(
-    primary: const Color(0xFF153C4C),
+    primary: const Color(0xFF254E91),
     onPrimary: Colors.white,
-    primaryContainer: const Color(0xFFDCEBED),
-    onPrimaryContainer: const Color(0xFF153C4C),
-    secondaryContainer: const Color(0xFFE6EFF1),
-    onSecondaryContainer: const Color(0xFF153C4C),
+    primaryContainer: const Color(0xFFDCE7FA),
+    onPrimaryContainer: const Color(0xFF254E91),
+    secondaryContainer: const Color(0xFFE6EDF8),
+    onSecondaryContainer: const Color(0xFF254E91),
     surface: background,
-    onSurface: const Color(0xFF152C36),
-    onSurfaceVariant: const Color(0xFF49626D),
-    outlineVariant: const Color(0xFFD6E1E4),
+    onSurface: const Color(0xFF1E293B),
+    onSurfaceVariant: const Color(0xFF475569),
+    outlineVariant: const Color(0xFFD6E0EF),
   );
   return theme.copyWith(
     colorScheme: colors,
